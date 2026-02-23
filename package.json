@@ -1,20 +1,17 @@
 {
-  "name": "e-commerces",
-  "version": "0.1.0",
+  "name": "naster-shoes-monorepo",
   "private": true,
+  "version": "1.0.0",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "next lint"
-  },
-  "dependencies": {
-    "next": "13.0.0",
-    "react": "18.2.0",
-    "react-dom": "18.2.0"
-  },
-  "devDependencies": {
-    "eslint": "8.26.0",
-    "eslint-config-next": "13.0.0"
+    "dev:all": "powershell -ExecutionPolicy Bypass -File .\\run-all.ps1",
+    "dev:all:restart": "powershell -ExecutionPolicy Bypass -File .\\run-all.ps1 -Restart",
+    "dev:all:stop": "powershell -ExecutionPolicy Bypass -File .\\stop-all.ps1",
+    "dev:web": "pnpm --dir .\\web dev",
+    "build:web": "pnpm --dir .\\web build",
+    "preview:web": "pnpm --dir .\\web preview",
+    "lint:web": "pnpm --dir .\\web lint",
+    "typecheck:web": "pnpm --dir .\\web typecheck",
+    "test:web": "pnpm --dir .\\web test",
+    "quality:web": "pnpm --dir .\\web quality"
   }
 }

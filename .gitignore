@@ -2,6 +2,8 @@
 
 # dependencies
 /node_modules
+/web/node_modules
+/.venv
 .env
 /.pnp
 .pnp.js
@@ -9,12 +11,10 @@
 # testing
 /coverage
 
-# next.js
-/.next/
-/out/
-
 # production
 /build
+/dist
+/web/dist
 
 # misc
 .DS_Store
@@ -28,6 +28,19 @@ yarn-error.log*
 
 # local env files
 .env*.local
+
+# sanity
+/sanity/node_modules
+/sanity/dist
+/sanity/.env
+
+# monolith
+/monolith/.env
+
+# additional services
+/sanity_services/.env
+/shooping/backend/.env
+/.runtime
 
 # vercel
 .vercel

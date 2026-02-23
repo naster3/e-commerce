@@ -1,34 +1,143 @@
-This is a [Next.js](https://nextjs.org/) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Naster Shoes Store (React + Vite + Tailwind + Sanity)
 
-## Getting Started
+E-commerce basico de zapatos con catalogo, detalle, carrito y checkout. El frontend consume productos desde Sanity (GROQ) y el carrito persiste en localStorage.
 
-First, run the development server:
+## Stack
+- React + Vite
+- TailwindCSS
+- react-router-dom
+- Sanity CMS (Studio en /sanity)
+- Monolith backend Flask (auth + catalog + cart + orders + notifications + payments) en `/monolith`
 
+## Features
+- Catalogo con busqueda por nombre/marca, filtros y orden.
+- Detalle de producto por slug.
+- Carrito con cantidades, eliminar y persistencia.
+- Checkout con resumen y link opcional a WhatsApp.
+- Admin CRUD de productos en Sanity Studio.
+- Frontend unificado: modulo commerce en `web/src/features/commerce` y accesible en `/commerce`.
+
+## Como correr el frontend
 ```bash
-npm run dev
-# or
-yarn dev
+cd web
+pnpm install
+cp .env.example .env
+pnpm dev
+```
+Frontend en: http://localhost:5173
+
+## Levantar todo con un comando (frontend + sanity + monolith)
+```bash
+pnpm run dev:all
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Para reiniciar:
+```bash
+pnpm run dev:all:restart
+```
 
-You can start editing the page by modifying `pages/index.js`. The page auto-updates as you edit the file.
+Para detener todo:
+```bash
+pnpm run dev:all:stop
+```
 
-[API routes](https://nextjs.org/docs/api-routes/introduction) can be accessed on [http://localhost:3000/api/hello](http://localhost:3000/api/hello). This endpoint can be edited in `pages/api/hello.js`.
+### Variables de entorno (frontend)
+```
+VITE_SANITY_PROJECT_ID=your_project_id
+VITE_SANITY_DATASET=production
+VITE_SANITY_API_VERSION=2024-01-01
+VITE_SANITY_TOKEN=
+```
+`VITE_SANITY_TOKEN` es opcional (solo para previews o datasets privados).
 
-The `pages/api` directory is mapped to `/api/*`. Files in this directory are treated as [API routes](https://nextjs.org/docs/api-routes/introduction) instead of React pages.
+## Como correr Sanity Studio
+```bash
+cd sanity
+npm install
+cp .env.example .env
+npm run dev
+```
+Studio en: http://localhost:3333
 
-## Learn More
+## Como correr backend monolitico
+```bash
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+copy monolith\.env.example monolith\.env
+python monolith\run.py
+```
+Backend en: http://localhost:5000
 
-To learn more about Next.js, take a look at the following resources:
+## Entorno Python unificado (todos los modulos)
+- Un solo virtualenv: `/.venv`
+- Un solo archivo de dependencias: `/requirements.txt`
+- Los `requirements.txt` de cada modulo solo referencian al archivo raiz.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Rutas base del monolito:
+- `/auth` (login_jwt)
+- `/catalog` (sanity_services)
+- `/cart` (shooping)
+- `/orders` (order-service)
+- `/notifications` (notification-service)
+- `/payments` (payment-service)
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js/) - your feedback and contributions are welcome!
+### Variables de entorno (studio)
+```
+SANITY_STUDIO_PROJECT_ID=your_project_id
+SANITY_STUDIO_DATASET=production
+SANITY_STUDIO_API_VERSION=2024-01-01
+SANITY_SEED_TOKEN=
+```
 
-## Deploy on Vercel
+## Seed rapido (12 productos demo)
+Requiere un token con permisos de escritura en el dataset.
+```bash
+cd sanity
+npm run seed
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## CORS y dataset publico
+En Sanity (manage.sanity.io):
+- Habilita CORS para `http://localhost:5173`.
+- Deja el dataset publico para lectura o configura un token privado si necesitas previews.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/deployment) for more details.
+## Estructura (layout real actual)
+Top-level del repo:
+- `web/` frontend React + Vite
+- `sanity/` Sanity Studio CMS
+- `monolith/` gateway Flask que monta los servicios
+- `login_jwt/` servicio auth
+- `sanity_services/` servicio catalogo/productos
+- `shooping/` servicio carrito
+- `order-service/` servicio ordenes
+- `notification-service/` servicio notificaciones
+- `payment-service/` servicio pagos
+- `shared/` utilidades compartidas entre servicios
+- `requirements.txt` dependencias Python unificadas
+- `run-all.ps1` / `stop-all.ps1` scripts de arranque/parada
+
+Frontend (`web/`):
+- `web/src/app/` shell de app y router (`/` y `/commerce/*`)
+- `web/src/pages/` flujo storefront clasico
+- `web/src/features/commerce/` modulo commerce integrado
+- `web/src/components/`, `web/src/context/`, `web/src/lib/`, `web/src/shared/`
+- `web/public/` assets publicos
+
+Backend monolitico modular:
+- el gateway corre desde `monolith/run.py`
+- monta servicios en:
+  - `/auth` -> `login_jwt`
+  - `/catalog` -> `sanity_services`
+  - `/cart` -> `shooping`
+  - `/orders` -> `order-service`
+  - `/notifications` -> `notification-service`
+  - `/payments` -> `payment-service`
+
+## Deploy
+- Frontend: Vercel o Netlify
+- Sanity Studio: Sanity Hosted (sanity deploy)
+
+## Seeds rapidos
+Crea al menos 12 productos en Sanity con:
+- name, slug, brand, category, price, description, sizes, colors, images, stock, isFeatured, createdAt
