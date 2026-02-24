@@ -1,7 +1,14 @@
 import os
 import secrets
+import sys
 from pathlib import Path
 from datetime import timedelta
+
+ROOT_DIR = Path(__file__).resolve().parents[2]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+from shared.security.secrets import get_secret, get_secret_strict
 
 
 # Paths
@@ -17,8 +24,16 @@ class Config:
     """Base configuration with default settings."""
     
     # Security Keys
-    SECRET_KEY = os.getenv('SECRET_KEY')
-    JWT_SECRET_KEY = os.getenv('JWT_SECRET_KEY')
+    SECRET_KEY = get_secret_strict(
+        'SECRET_KEY',
+        default_dev="",
+        environment=os.getenv('FLASK_ENV', 'development'),
+    )
+    JWT_SECRET_KEY = get_secret_strict(
+        'JWT_SECRET_KEY',
+        default_dev=get_secret('JWT_SECRET', default=""),
+        environment=os.getenv('FLASK_ENV', 'development'),
+    )
     
     # Password Hashing
     BCRYPT_LOG_ROUNDS = 12
@@ -94,8 +109,16 @@ class DevelopmentConfig(Config):
     SQLALCHEMY_ECHO = True  # Log SQL queries in development
     
     # Default keys for development (NEVER use in production)
-    SECRET_KEY = os.getenv('SECRET_KEY', 'dev-secret-key-' + secrets.token_hex(16))
-    JWT_SECRET_KEY = os.getenv('JWT_SECRET_KEY', 'dev-jwt-secret-' + secrets.token_hex(16))
+    SECRET_KEY = get_secret_strict(
+        'SECRET_KEY',
+        default_dev='dev-secret-key-' + secrets.token_hex(16),
+        environment='development',
+    )
+    JWT_SECRET_KEY = get_secret_strict(
+        'JWT_SECRET_KEY',
+        default_dev='dev-jwt-secret-' + secrets.token_hex(16),
+        environment='development',
+    )
     
     @staticmethod
     def validate_config():

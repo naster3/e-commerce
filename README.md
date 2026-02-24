@@ -71,6 +71,21 @@ python monolith\run.py
 ```
 Backend en: http://localhost:5000
 
+## Secretos y rotacion de claves
+- Carga centralizada desde `shared/security/secrets.py`.
+- Orden de resolucion:
+  - `<SECRET>_FILE` (Docker/K8s secrets)
+  - variable de entorno `<SECRET>`
+  - Vault KV v2 (si `SECRETS_PROVIDER=vault`)
+- Variables globales:
+  - `SECRETS_PROVIDER=env|vault`
+  - `SECRETS_STRICT=true|false` (por defecto `true` en produccion)
+  - `VAULT_ADDR`, `VAULT_TOKEN`, `VAULT_MOUNT`, `VAULT_NAMESPACE`, `VAULT_PREFIX`
+- Rotacion JWT (`SharedAuth`):
+  - `JWT_ACTIVE_KID`
+  - `JWT_SIGNING_KEYS_JSON` (mapa `kid -> signing key`)
+  - `JWT_VERIFICATION_KEYS_JSON` (mapa `kid -> verify key`)
+
 ## Politica de migraciones DB
 - Politica unificada: `docs/db/MIGRATION_POLICY.md`
 - Baseline de produccion: `docs/db/BASELINE_PRODUCTION.md`

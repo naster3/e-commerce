@@ -17,13 +17,16 @@ from shared.security import AuthConfig, SharedAuth
 
 
 _config = get_config()
+_auth_config = AuthConfig.from_env(environment=os.getenv("FLASK_ENV", "development"))
+if not _auth_config.jwt_secret_key:
+    _auth_config.jwt_secret_key = _config.JWT_SECRET
+if not _auth_config.api_key:
+    _auth_config.api_key = _config.API_KEY
+if _config.JWT_ALGORITHM:
+    _auth_config.jwt_algorithm = _config.JWT_ALGORITHM
+
 _auth = SharedAuth(
-    AuthConfig(
-        jwt_secret_key=_config.JWT_SECRET,
-        jwt_algorithm=_config.JWT_ALGORITHM,
-        api_key=_config.API_KEY,
-        environment=os.getenv("FLASK_ENV", "development"),
-    ),
+    _auth_config,
     logger_name=__name__,
 )
 

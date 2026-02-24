@@ -18,13 +18,7 @@ from shared.security import AuthConfig, SharedAuth
 
 
 _auth = SharedAuth(
-    AuthConfig(
-        jwt_secret_key=settings.JWT_SECRET_KEY,
-        jwt_algorithm=settings.JWT_ALGORITHM,
-        jwt_expiration_hours=settings.JWT_EXPIRATION_HOURS,
-        api_key=settings.API_KEY,
-        environment=settings.ENVIRONMENT,
-    ),
+    AuthConfig.from_env(environment=settings.ENVIRONMENT),
     logger_name=__name__,
 )
 

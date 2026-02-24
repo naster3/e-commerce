@@ -15,11 +15,7 @@ from shared.security import AuthConfig, SharedAuth
 
 
 _auth = SharedAuth(
-    AuthConfig(
-        jwt_secret_key=os.getenv("JWT_SECRET_KEY", ""),
-        jwt_algorithm=os.getenv("JWT_ALGORITHM", "HS256"),
-        jwt_expiration_hours=int(os.getenv("JWT_EXPIRATION_HOURS", "24")),
-        api_key=os.getenv("API_KEY", ""),
+    AuthConfig.from_env(
         environment=os.getenv("ENVIRONMENT", os.getenv("FLASK_ENV", "development")),
     ),
     logger_name=__name__,

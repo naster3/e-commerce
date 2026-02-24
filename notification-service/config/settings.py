@@ -1,7 +1,14 @@
 import os
+import sys
 from typing import Dict, List
 from dataclasses import dataclass, field
 from pathlib import Path
+
+ROOT_DIR = Path(__file__).resolve().parents[2]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+from shared.security.secrets import get_secret, get_secret_strict
 
 
 @dataclass
@@ -10,7 +17,11 @@ class Settings:
     
     # Flask
     FLASK_ENV: str = os.getenv('FLASK_ENV', 'development')
-    SECRET_KEY: str = os.getenv('SECRET_KEY', 'dev-secret-key-change-me')
+    SECRET_KEY: str = get_secret_strict(
+        'SECRET_KEY',
+        default_dev='dev-secret-key-change-me',
+        environment=os.getenv('FLASK_ENV', 'development'),
+    )
     DEBUG: bool = FLASK_ENV == 'development'
 
     _SERVICE_ROOT: Path = Path(__file__).resolve().parent.parent
@@ -31,32 +42,36 @@ class Settings:
     RABBITMQ_URL: str = os.getenv('RABBITMQ_URL', 'amqp://guest:guest@localhost:5672/')
     
     # JWT
-    JWT_SECRET_KEY: str = os.getenv('JWT_SECRET_KEY', '')
-    JWT_PUBLIC_KEY: str = os.getenv('JWT_PUBLIC_KEY', '')
+    JWT_SECRET_KEY: str = get_secret_strict(
+        'JWT_SECRET_KEY',
+        default_dev=get_secret('JWT_SECRET', default=''),
+        environment=os.getenv('FLASK_ENV', 'development'),
+    )
+    JWT_PUBLIC_KEY: str = get_secret('JWT_PUBLIC_KEY', default='')
     JWT_ALGORITHM: str = os.getenv('JWT_ALGORITHM', 'RS256')
-    API_KEY: str = os.getenv('API_KEY', '')
+    API_KEY: str = get_secret('API_KEY', default='')
     
     # Email Providers
     EMAIL_PROVIDER: str = os.getenv('EMAIL_PROVIDER', 'PREFERRED:smtp')
     SMTP_HOST: str = os.getenv('SMTP_HOST', 'localhost')
     SMTP_PORT: int = int(os.getenv('SMTP_PORT', '587'))
     SMTP_USER: str = os.getenv('SMTP_USER', '')
-    SMTP_PASS: str = os.getenv('SMTP_PASS', '')
+    SMTP_PASS: str = get_secret('SMTP_PASS', default='')
     SMTP_FROM: str = os.getenv('SMTP_FROM', 'noreply@example.com')
-    SENDGRID_API_KEY: str = os.getenv('SENDGRID_API_KEY', '')
+    SENDGRID_API_KEY: str = get_secret('SENDGRID_API_KEY', default='')
     SENDGRID_FROM: str = os.getenv('SENDGRID_FROM', 'noreply@example.com')
     
     # SMS Providers
     SMS_PROVIDER: str = os.getenv('SMS_PROVIDER', 'PREFERRED:twilio')
     TWILIO_ACCOUNT_SID: str = os.getenv('TWILIO_ACCOUNT_SID', '')
-    TWILIO_AUTH_TOKEN: str = os.getenv('TWILIO_AUTH_TOKEN', '')
+    TWILIO_AUTH_TOKEN: str = get_secret('TWILIO_AUTH_TOKEN', default='')
     TWILIO_PHONE: str = os.getenv('TWILIO_PHONE', '')
     AWS_REGION: str = os.getenv('AWS_REGION', 'us-east-1')
-    AWS_ACCESS_KEY_ID: str = os.getenv('AWS_ACCESS_KEY_ID', '')
-    AWS_SECRET_ACCESS_KEY: str = os.getenv('AWS_SECRET_ACCESS_KEY', '')
+    AWS_ACCESS_KEY_ID: str = get_secret('AWS_ACCESS_KEY_ID', default='')
+    AWS_SECRET_ACCESS_KEY: str = get_secret('AWS_SECRET_ACCESS_KEY', default='')
     
     # Webhooks
-    ALLOWED_WEBHOOK_KEYS: str = os.getenv('ALLOWED_WEBHOOK_KEYS', '')
+    ALLOWED_WEBHOOK_KEYS: str = get_secret('ALLOWED_WEBHOOK_KEYS', default='')
     
     # Rate Limiting
     RATE_LIMIT_EMAIL: int = int(os.getenv('RATE_LIMIT_EMAIL', '60'))  # per minute

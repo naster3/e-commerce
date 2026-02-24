@@ -24,14 +24,18 @@ class JWTAuth:
     """
 
     def __init__(self):
+        auth_config = AuthConfig.from_env(environment=settings.FLASK_ENV)
+        if not auth_config.jwt_secret_key:
+            auth_config.jwt_secret_key = settings.JWT_SECRET_KEY
+        if not auth_config.jwt_public_key:
+            auth_config.jwt_public_key = settings.JWT_PUBLIC_KEY
+        if not auth_config.api_key:
+            auth_config.api_key = settings.API_KEY
+        if settings.JWT_ALGORITHM:
+            auth_config.jwt_algorithm = settings.JWT_ALGORITHM
+
         self._auth = SharedAuth(
-            AuthConfig(
-                jwt_secret_key=settings.JWT_SECRET_KEY,
-                jwt_public_key=settings.JWT_PUBLIC_KEY,
-                jwt_algorithm=settings.JWT_ALGORITHM,
-                api_key=settings.API_KEY,
-                environment=settings.FLASK_ENV,
-            ),
+            auth_config,
             logger_name=__name__,
         )
 

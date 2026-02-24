@@ -1,9 +1,16 @@
 """Application configuration for order-service."""
 
 import os
+import sys
 from pathlib import Path
 
 from dotenv import load_dotenv
+
+ROOT_DIR = Path(__file__).resolve().parents[1]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+from shared.security.secrets import get_secret, get_secret_strict
 
 
 load_dotenv()
@@ -21,9 +28,13 @@ class Config:
         _POSTGRES_DEFAULT_URL if os.getenv("FLASK_ENV", "development") == "production" else _SQLITE_DEV_URL,
     )
 
-    JWT_SECRET = os.getenv("JWT_SECRET", "dev-secret-key-change-in-production")
+    JWT_SECRET = get_secret_strict(
+        "JWT_SECRET",
+        default_dev=get_secret("JWT_SECRET_KEY", default="dev-secret-key-change-in-production"),
+        environment=os.getenv("FLASK_ENV", "development"),
+    )
     JWT_ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
-    API_KEY = os.getenv("API_KEY", "")
+    API_KEY = get_secret("API_KEY", default="")
     PAYMENT_PROVIDER = os.getenv("PAYMENT_PROVIDER", "mock")
     SHIPPING_PROVIDER = os.getenv("SHIPPING_PROVIDER", "mock")
 

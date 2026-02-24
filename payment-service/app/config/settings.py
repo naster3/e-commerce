@@ -1,9 +1,16 @@
 ﻿"""Centralized payment-service settings."""
 
 import os
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
+
+ROOT_DIR = Path(__file__).resolve().parents[3]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+from shared.security.secrets import get_secret, get_secret_strict
 
 
 @dataclass
@@ -48,11 +55,19 @@ class Settings:
     DEBUG: bool = os.getenv("DEBUG", "False").lower() == "true"
     PORT: int = int(os.getenv("PORT", "5000"))
 
-    SECRET_KEY: str = os.getenv("SECRET_KEY", "change-this-in-production")
-    JWT_SECRET_KEY: str = os.getenv("JWT_SECRET_KEY", "change-this-jwt-secret")
+    SECRET_KEY: str = get_secret_strict(
+        "SECRET_KEY",
+        default_dev="change-this-in-production",
+        environment=os.getenv("ENVIRONMENT", "development"),
+    )
+    JWT_SECRET_KEY: str = get_secret_strict(
+        "JWT_SECRET_KEY",
+        default_dev=get_secret("JWT_SECRET", default="change-this-jwt-secret"),
+        environment=os.getenv("ENVIRONMENT", "development"),
+    )
     JWT_ALGORITHM: str = "HS256"
     JWT_EXPIRATION_HOURS: int = 24
-    API_KEY: str = os.getenv("API_KEY", "")
+    API_KEY: str = get_secret("API_KEY", default="")
     ENFORCE_IDEMPOTENCY: bool = os.getenv("ENFORCE_IDEMPOTENCY", "true").lower() == "true"
 
     _IS_DEVELOPMENT: bool = ENVIRONMENT.lower() == "development"
@@ -79,21 +94,21 @@ class Settings:
 
     @property
     def stripe(self) -> Optional[StripeConfig]:
-        secret_key = os.getenv("STRIPE_SECRET_KEY")
+        secret_key = get_secret("STRIPE_SECRET_KEY", default="")
         if not secret_key:
             return None
 
         return StripeConfig(
             secret_key=secret_key,
-            publishable_key=os.getenv("STRIPE_PUBLISHABLE_KEY", ""),
-            webhook_secret=os.getenv("STRIPE_WEBHOOK_SECRET", ""),
+            publishable_key=get_secret("STRIPE_PUBLISHABLE_KEY", default=""),
+            webhook_secret=get_secret("STRIPE_WEBHOOK_SECRET", default=""),
             api_version=os.getenv("STRIPE_API_VERSION", "2023-10-16"),
         )
 
     @property
     def azul(self) -> Optional[AzulConfig]:
         merchant_id = os.getenv("AZUL_MERCHANT_ID")
-        auth_key = os.getenv("AZUL_AUTH_KEY", "")
+        auth_key = get_secret("AZUL_AUTH_KEY", default="")
         if not merchant_id or not auth_key:
             return None
 
@@ -133,7 +148,7 @@ class Settings:
     ORDER_VALIDATE_PATH: str = os.getenv("ORDER_VALIDATE_PATH", "/api/v1/orders/{order_id}")
     ORDER_PAYMENT_UPDATE_PATH: str = os.getenv("ORDER_PAYMENT_UPDATE_PATH", "/api/v1/orders/{order_id}/pay")
     NOTIFICATION_WEBHOOK_PATH: str = os.getenv("NOTIFICATION_WEBHOOK_PATH", "/api/v1/webhooks/payments")
-    NOTIFICATION_WEBHOOK_API_KEY: str = os.getenv("NOTIFICATION_WEBHOOK_API_KEY", "")
+    NOTIFICATION_WEBHOOK_API_KEY: str = get_secret("NOTIFICATION_WEBHOOK_API_KEY", default="")
     ALLOW_EXTERNAL_MOCKS: bool = os.getenv(
         "ALLOW_EXTERNAL_MOCKS",
         "true" if _IS_DEVELOPMENT else "false",
