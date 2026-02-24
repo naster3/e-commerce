@@ -7,6 +7,7 @@ import os
 import sys
 from pathlib import Path
 from flask import Flask, jsonify
+from prometheus_flask_exporter import PrometheusMetrics
 from core.config import get_config
 from core.extensions import init_extensions, db
 from routes import register_blueprints
@@ -32,6 +33,7 @@ def create_app(config_name=None):
     """
     app = Flask(__name__)
     register_trace_middleware(app, "auth-service")
+    PrometheusMetrics(app).info("app_info", "Auth Service", version="2.0")
     
     # Load configuration
     if config_name is None:

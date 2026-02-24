@@ -1,0 +1,42 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - ./alerts/monolith-slo-alerts.yml
+
+scrape_configs:
+  - job_name: auth-service
+    metrics_path: /auth/metrics
+    static_configs:
+      - targets: ["127.0.0.1:5000"]
+
+  - job_name: catalog-service
+    metrics_path: /catalog/metrics
+    static_configs:
+      - targets: ["127.0.0.1:5000"]
+
+  - job_name: cart-service
+    metrics_path: /cart/metrics
+    static_configs:
+      - targets: ["127.0.0.1:5000"]
+
+  - job_name: orders-service
+    metrics_path: /orders/metrics
+    static_configs:
+      - targets: ["127.0.0.1:5000"]
+
+  - job_name: notifications-service
+    metrics_path: /notifications/metrics
+    static_configs:
+      - targets: ["127.0.0.1:5000"]
+
+  - job_name: payments-service
+    metrics_path: /payments/internal/metrics
+    static_configs:
+      - targets: ["127.0.0.1:5000"]
+
+  - job_name: payments-business
+    metrics_path: /payments/metrics
+    static_configs:
+      - targets: ["127.0.0.1:5000"]

@@ -9,6 +9,7 @@ from pathlib import Path
 
 from flask import Flask, jsonify
 from flask_cors import CORS
+from prometheus_flask_exporter import PrometheusMetrics
 
 from api.v1 import carts_bp, health_bp
 from infrastructure import db_config
@@ -40,6 +41,7 @@ def create_app():
     app = Flask(__name__)
     app.config["JSON_SORT_KEYS"] = False
     app.config["JSONIFY_PRETTYPRINT_REGULAR"] = True
+    PrometheusMetrics(app).info("app_info", "Cart Service", version="1.0.0")
 
     register_trace_middleware(app, "cart-service")
 

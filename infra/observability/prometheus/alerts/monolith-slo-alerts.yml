@@ -1,0 +1,89 @@
+groups:
+  - name: monolith-service-availability
+    rules:
+      - alert: MonolithServiceDown
+        expr: up{job=~"auth-service|catalog-service|cart-service|orders-service|notifications-service|payments-service"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          team: platform
+        annotations:
+          summary: "Service down ({{ $labels.job }})"
+          description: "{{ $labels.job }} has been unreachable for 2m."
+
+  - name: monolith-http-slo
+    rules:
+      - alert: MonolithHighHttpErrorRate
+        expr: |
+          (
+            sum by (job) (rate(flask_http_request_total{job=~"auth-service|catalog-service|cart-service|orders-service|payments-service",status=~"5.."}[5m]))
+            /
+            clamp_min(sum by (job) (rate(flask_http_request_total{job=~"auth-service|catalog-service|cart-service|orders-service|payments-service"}[5m])), 1)
+          ) > 0.01
+        for: 10m
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "High HTTP 5xx error rate ({{ $labels.job }})"
+          description: "{{ $labels.job }} exceeds 1% 5xx error rate in last 10m."
+
+      - alert: MonolithHighHttpLatencyP95
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (job, le) (
+              rate(flask_http_request_duration_seconds_bucket{job=~"auth-service|catalog-service|cart-service|orders-service|payments-service"}[5m])
+            )
+          ) > 1.2
+        for: 10m
+        labels:
+          severity: warning
+          team: backend
+        annotations:
+          summary: "High HTTP latency p95 ({{ $labels.job }})"
+          description: "{{ $labels.job }} p95 latency is above 1.2s for 10m."
+
+  - name: notifications-slo
+    rules:
+      - alert: NotificationsHighFailureRatio
+        expr: |
+          (
+            sum(rate(notifications_failed_total[5m]))
+            /
+            clamp_min(sum(rate(notifications_total[5m])), 1)
+          ) > 0.02
+        for: 10m
+        labels:
+          severity: warning
+          team: notifications
+        annotations:
+          summary: "Notification failure ratio above SLO"
+          description: "notifications_failed_total / notifications_total is above 2% in last 10m."
+
+      - alert: NotificationsQueueBacklogHigh
+        expr: max(notification_queue_size) > 1000
+        for: 10m
+        labels:
+          severity: critical
+          team: notifications
+        annotations:
+          summary: "Notification queue backlog is high"
+          description: "notification_queue_size exceeded 1000 for 10m."
+
+  - name: payments-business
+    rules:
+      - alert: PaymentsDeclineRatioHigh
+        expr: |
+          (
+            sum(rate(payment_declined_total[5m]))
+            /
+            clamp_min(sum(rate(payment_total[5m])), 1)
+          ) > 0.15
+        for: 10m
+        labels:
+          severity: warning
+          team: payments
+        annotations:
+          summary: "Payment declined ratio spike"
+          description: "payment_declined_total / payment_total is above 15% for 10m."

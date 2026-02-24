@@ -5,6 +5,7 @@ from pathlib import Path
 
 from flask import Flask, jsonify
 from flask_cors import CORS
+from prometheus_flask_exporter import PrometheusMetrics
 
 from api.routes.products import register_product_routes
 from core.config import Config
@@ -21,6 +22,7 @@ def create_app():
     """Create and configure Flask app."""
     app = Flask(__name__)
     app.config.from_object(Config)
+    PrometheusMetrics(app).info("app_info", "Catalog Service", version="1.0.0")
 
     try:
         Config.validate()

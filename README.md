@@ -192,6 +192,16 @@ pnpm run test:ops:docs
 - Suite:
   - `tests/load/test_monolith_load_resilience.py`
 
+## Observabilidad operativa (SLOs, alertas, dashboards)
+- SLOs por servicio y consultas PromQL:
+  - `docs/observability/SLOS.md`
+- Configuración Prometheus:
+  - `infra/observability/prometheus/prometheus.monolith.yml`
+- Reglas de alertas:
+  - `infra/observability/prometheus/alerts/monolith-slo-alerts.yml`
+- Dashboards Grafana por servicio:
+  - `infra/observability/grafana/dashboards/*.json`
+
 ## Seeds rapidos
 Crea al menos 12 productos en Sanity con:
 - name, slug, brand, category, price, description, sizes, colors, images, stock, isFeatured, createdAt

@@ -6,6 +6,7 @@ from pathlib import Path
 
 from flask import Flask
 from flask_cors import CORS
+from prometheus_flask_exporter import PrometheusMetrics
 
 from .config import settings
 from .api.routes import health_bp, payment_bp, webhook_bp
@@ -37,6 +38,12 @@ def create_app():
     app.config["SECRET_KEY"] = settings.SECRET_KEY
     app.config["DEBUG"] = settings.DEBUG
     app.config["JSON_SORT_KEYS"] = False
+    # Keep /metrics custom endpoint for business counters, expose HTTP metrics on /internal/metrics.
+    PrometheusMetrics(app, path="/internal/metrics").info(
+        "app_info",
+        "Payment Service",
+        version=settings.APP_VERSION,
+    )
 
     register_trace_middleware(app, "payment-service")
 

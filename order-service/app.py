@@ -6,6 +6,7 @@ from pathlib import Path
 
 from flask import Flask, jsonify
 from flask_cors import CORS
+from prometheus_flask_exporter import PrometheusMetrics
 
 from api import orders_bp, register_error_handlers
 from config import get_config
@@ -30,6 +31,7 @@ _runtime_lifecycle = RuntimeLifecycle(
 def create_app():
     """Application factory."""
     app = Flask(__name__)
+    PrometheusMetrics(app).info("app_info", "Order Service", version="1.0.0")
 
     config = get_config()
     app.config.from_object(config)
