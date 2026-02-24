@@ -26,6 +26,19 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
+# python artifacts
+**/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.db
+.coverage
+coverage.xml
+htmlcov/
+
+# editor
+.vscode/
+
 # local env files
 .env*.local
 
