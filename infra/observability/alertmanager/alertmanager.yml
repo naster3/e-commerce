@@ -1,0 +1,94 @@
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: default-email
+  group_by: ["alertname", "service", "severity"]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 1h
+  routes:
+    - matchers:
+        - severity="critical"
+      receiver: pagerduty-critical
+      continue: true
+    - matchers:
+        - service="auth-service"
+      receiver: slack-auth
+    - matchers:
+        - service="catalog-service"
+      receiver: slack-catalog
+    - matchers:
+        - service="cart-service"
+      receiver: slack-cart
+    - matchers:
+        - service="orders-service"
+      receiver: slack-orders
+    - matchers:
+        - service="notifications-service"
+      receiver: slack-notifications
+    - matchers:
+        - service="payments-service"
+      receiver: slack-payments
+
+receivers:
+  - name: default-email
+    email_configs:
+      - to: "${ALERT_EMAIL_TO:-ops@example.com}"
+        from: "${ALERT_EMAIL_FROM:-alerts@example.com}"
+        smarthost: "${ALERT_SMARTHOST:-smtp.example.com:587}"
+        auth_username: "${ALERT_SMTP_USER:-alerts@example.com}"
+        auth_password: "${ALERT_SMTP_PASS:-change-me}"
+        require_tls: true
+
+  - name: pagerduty-critical
+    pagerduty_configs:
+      - routing_key: "${PAGERDUTY_ROUTING_KEY:-replace-me}"
+        severity: "critical"
+        description: "{{ .CommonAnnotations.summary }}"
+        details:
+          alertname: "{{ .CommonLabels.alertname }}"
+          service: "{{ .CommonLabels.service }}"
+          runbook: "{{ .CommonAnnotations.runbook }}"
+
+  - name: slack-auth
+    slack_configs:
+      - api_url: "${SLACK_WEBHOOK_AUTH:-https://hooks.slack.com/services/replace/auth}"
+        channel: "#oncall-auth"
+        send_resolved: true
+        text: "{{ template \"slack.default.text\" . }}"
+
+  - name: slack-catalog
+    slack_configs:
+      - api_url: "${SLACK_WEBHOOK_CATALOG:-https://hooks.slack.com/services/replace/catalog}"
+        channel: "#oncall-catalog"
+        send_resolved: true
+        text: "{{ template \"slack.default.text\" . }}"
+
+  - name: slack-cart
+    slack_configs:
+      - api_url: "${SLACK_WEBHOOK_CART:-https://hooks.slack.com/services/replace/cart}"
+        channel: "#oncall-cart"
+        send_resolved: true
+        text: "{{ template \"slack.default.text\" . }}"
+
+  - name: slack-orders
+    slack_configs:
+      - api_url: "${SLACK_WEBHOOK_ORDERS:-https://hooks.slack.com/services/replace/orders}"
+        channel: "#oncall-orders"
+        send_resolved: true
+        text: "{{ template \"slack.default.text\" . }}"
+
+  - name: slack-notifications
+    slack_configs:
+      - api_url: "${SLACK_WEBHOOK_NOTIFICATIONS:-https://hooks.slack.com/services/replace/notifications}"
+        channel: "#oncall-notifications"
+        send_resolved: true
+        text: "{{ template \"slack.default.text\" . }}"
+
+  - name: slack-payments
+    slack_configs:
+      - api_url: "${SLACK_WEBHOOK_PAYMENTS:-https://hooks.slack.com/services/replace/payments}"
+        channel: "#oncall-payments"
+        send_resolved: true
+        text: "{{ template \"slack.default.text\" . }}"
