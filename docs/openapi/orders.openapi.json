@@ -1,0 +1,74 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Order Service API",
+    "version": "1.0.0",
+    "description": "Order management endpoints exposed through the monolith gateway."
+  },
+  "paths": {
+    "/orders": {
+      "get": {
+        "operationId": "ordersRoot",
+        "summary": "Service root"
+      }
+    },
+    "/orders/api/v1/health": {
+      "get": {
+        "operationId": "ordersHealth",
+        "summary": "Service health"
+      }
+    },
+    "/orders/api/v1/orders": {
+      "get": {
+        "operationId": "listOrders",
+        "summary": "List orders"
+      },
+      "post": {
+        "operationId": "createOrder",
+        "summary": "Create order"
+      }
+    },
+    "/orders/api/v1/orders/statuses": {
+      "get": {
+        "operationId": "listOrderStatuses",
+        "summary": "List public order statuses"
+      }
+    },
+    "/orders/api/v1/orders/statuses/internal": {
+      "get": {
+        "operationId": "listInternalOrderStatuses",
+        "summary": "List internal order statuses"
+      }
+    },
+    "/orders/api/v1/orders/{order_id}": {
+      "get": {
+        "operationId": "getOrderById",
+        "summary": "Get order by id"
+      }
+    },
+    "/orders/api/v1/orders/{order_id}/timeline": {
+      "get": {
+        "operationId": "getOrderTimeline",
+        "summary": "Get order timeline"
+      }
+    },
+    "/orders/api/v1/orders/{order_id}/pay": {
+      "post": {
+        "operationId": "payOrder",
+        "summary": "Process order payment"
+      }
+    },
+    "/orders/api/v1/orders/{order_id}/ship": {
+      "post": {
+        "operationId": "shipOrder",
+        "summary": "Mark order as shipped"
+      }
+    },
+    "/orders/api/v1/orders/{order_id}/cancel": {
+      "post": {
+        "operationId": "cancelOrder",
+        "summary": "Cancel order"
+      }
+    }
+  }
+}

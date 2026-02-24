@@ -1,0 +1,74 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Cart Service API",
+    "version": "1.0.0",
+    "description": "Shopping cart endpoints exposed through the monolith gateway."
+  },
+  "paths": {
+    "/cart": {
+      "get": {
+        "operationId": "cartRoot",
+        "summary": "Service root"
+      }
+    },
+    "/cart/api/v1/docs": {
+      "get": {
+        "operationId": "cartDocs",
+        "summary": "Service docs payload"
+      }
+    },
+    "/cart/api/v1/health": {
+      "get": {
+        "operationId": "cartHealth",
+        "summary": "Service health"
+      }
+    },
+    "/cart/api/v1/carts": {
+      "post": {
+        "operationId": "createCart",
+        "summary": "Create cart"
+      }
+    },
+    "/cart/api/v1/carts/{cart_id}": {
+      "get": {
+        "operationId": "getCart",
+        "summary": "Get cart by id"
+      }
+    },
+    "/cart/api/v1/carts/{cart_id}/items": {
+      "post": {
+        "operationId": "addCartItem",
+        "summary": "Add item to cart"
+      }
+    },
+    "/cart/api/v1/carts/{cart_id}/items/{item_id}": {
+      "patch": {
+        "operationId": "updateCartItem",
+        "summary": "Update item quantity"
+      },
+      "delete": {
+        "operationId": "removeCartItem",
+        "summary": "Remove item from cart"
+      }
+    },
+    "/cart/api/v1/carts/{cart_id}/merge": {
+      "post": {
+        "operationId": "mergeCarts",
+        "summary": "Merge carts"
+      }
+    },
+    "/cart/api/v1/carts/{cart_id}/prices": {
+      "get": {
+        "operationId": "calculateCartPrices",
+        "summary": "Calculate cart prices"
+      }
+    },
+    "/cart/api/v1/carts/{cart_id}/checkout": {
+      "post": {
+        "operationId": "checkoutCart",
+        "summary": "Checkout cart"
+      }
+    }
+  }
+}

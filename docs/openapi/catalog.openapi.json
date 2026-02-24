@@ -1,0 +1,82 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Catalog Service API",
+    "version": "1.0.0",
+    "description": "Product catalog endpoints backed by Sanity."
+  },
+  "paths": {
+    "/catalog": {
+      "get": {
+        "operationId": "catalogRoot",
+        "summary": "Service root"
+      }
+    },
+    "/catalog/health": {
+      "get": {
+        "operationId": "catalogHealth",
+        "summary": "Service health"
+      }
+    },
+    "/catalog/api/products": {
+      "get": {
+        "operationId": "listProducts",
+        "summary": "List products with filters"
+      }
+    },
+    "/catalog/api/products/{product_id}": {
+      "get": {
+        "operationId": "getProductById",
+        "summary": "Get product by id"
+      }
+    },
+    "/catalog/api/products/health": {
+      "get": {
+        "operationId": "productsHealth",
+        "summary": "Products endpoint health"
+      }
+    },
+    "/catalog/api/products/search": {
+      "get": {
+        "operationId": "searchProducts",
+        "summary": "Search products by query term"
+      }
+    },
+    "/catalog/api/products/categories": {
+      "get": {
+        "operationId": "listCategories",
+        "summary": "List product categories"
+      }
+    },
+    "/catalog/api/products/query": {
+      "post": {
+        "operationId": "customProductQuery",
+        "summary": "Execute custom product query (development only)"
+      }
+    },
+    "/catalog/api/products/featured": {
+      "get": {
+        "operationId": "listFeaturedProducts",
+        "summary": "List featured products"
+      }
+    },
+    "/catalog/api/products/on-sale": {
+      "get": {
+        "operationId": "listSaleProducts",
+        "summary": "List products on sale"
+      }
+    },
+    "/catalog/api/products/{product_id}/related": {
+      "get": {
+        "operationId": "listRelatedProducts",
+        "summary": "List related products"
+      }
+    },
+    "/catalog/api/products/stats": {
+      "get": {
+        "operationId": "getCatalogStats",
+        "summary": "Get catalog stats"
+      }
+    }
+  }
+}

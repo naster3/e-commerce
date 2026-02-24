@@ -1,0 +1,58 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Notification Service API",
+    "version": "1.0.0",
+    "description": "Notification query, retry and webhook endpoints exposed through the monolith gateway."
+  },
+  "paths": {
+    "/notifications": {
+      "get": {
+        "operationId": "notificationsRoot",
+        "summary": "Service root"
+      }
+    },
+    "/notifications/api/v1/health": {
+      "get": {
+        "operationId": "notificationsHealth",
+        "summary": "Service health"
+      }
+    },
+    "/notifications/api/v1/metrics": {
+      "get": {
+        "operationId": "notificationsMetrics",
+        "summary": "Service metrics"
+      }
+    },
+    "/notifications/api/v1/notify/test": {
+      "post": {
+        "operationId": "sendTestNotification",
+        "summary": "Send test notification"
+      }
+    },
+    "/notifications/api/v1/webhooks/{source}": {
+      "post": {
+        "operationId": "notificationWebhook",
+        "summary": "Receive service webhook"
+      }
+    },
+    "/notifications/api/v1/notifications": {
+      "get": {
+        "operationId": "listNotifications",
+        "summary": "List notifications"
+      }
+    },
+    "/notifications/api/v1/notifications/{notification_id}": {
+      "get": {
+        "operationId": "getNotificationById",
+        "summary": "Get notification by id"
+      }
+    },
+    "/notifications/api/v1/notifications/{notification_id}/retry": {
+      "post": {
+        "operationId": "retryNotification",
+        "summary": "Retry notification"
+      }
+    }
+  }
+}

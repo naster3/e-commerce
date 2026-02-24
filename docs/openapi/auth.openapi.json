@@ -1,0 +1,58 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Auth Service API",
+    "version": "1.0.0",
+    "description": "Authentication endpoints exposed through the monolith gateway."
+  },
+  "paths": {
+    "/auth": {
+      "get": {
+        "operationId": "authRoot",
+        "summary": "Service root"
+      }
+    },
+    "/auth/health": {
+      "get": {
+        "operationId": "authHealth",
+        "summary": "Service health"
+      }
+    },
+    "/auth/auth/register": {
+      "post": {
+        "operationId": "registerUser",
+        "summary": "Register a new user"
+      }
+    },
+    "/auth/auth/login": {
+      "post": {
+        "operationId": "loginUser",
+        "summary": "Login and receive JWT tokens"
+      }
+    },
+    "/auth/auth/refresh": {
+      "post": {
+        "operationId": "refreshToken",
+        "summary": "Refresh access token"
+      }
+    },
+    "/auth/auth/logout": {
+      "post": {
+        "operationId": "logoutUser",
+        "summary": "Logout and revoke token"
+      }
+    },
+    "/auth/auth/me": {
+      "get": {
+        "operationId": "getCurrentUser",
+        "summary": "Get authenticated user profile"
+      }
+    },
+    "/auth/auth/change-password": {
+      "post": {
+        "operationId": "changePassword",
+        "summary": "Change user password"
+      }
+    }
+  }
+}

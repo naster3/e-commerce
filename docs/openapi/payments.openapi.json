@@ -1,0 +1,82 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Payment Service API",
+    "version": "1.0.0",
+    "description": "Payment and webhook endpoints exposed through the monolith gateway."
+  },
+  "paths": {
+    "/payments/health": {
+      "get": {
+        "operationId": "paymentsHealth",
+        "summary": "Service health"
+      }
+    },
+    "/payments/ready": {
+      "get": {
+        "operationId": "paymentsReady",
+        "summary": "Service readiness"
+      }
+    },
+    "/payments/metrics": {
+      "get": {
+        "operationId": "paymentsMetrics",
+        "summary": "Service metrics"
+      }
+    },
+    "/payments/webhooks/stripe": {
+      "post": {
+        "operationId": "stripeWebhook",
+        "summary": "Stripe webhook"
+      }
+    },
+    "/payments/webhooks/azul": {
+      "post": {
+        "operationId": "azulWebhook",
+        "summary": "Azul webhook"
+      }
+    },
+    "/payments/api/payments/create": {
+      "post": {
+        "operationId": "createPayment",
+        "summary": "Create payment"
+      }
+    },
+    "/payments/api/payments/confirm": {
+      "post": {
+        "operationId": "confirmPayment",
+        "summary": "Confirm payment"
+      }
+    },
+    "/payments/api/payments/refund": {
+      "post": {
+        "operationId": "refundPayment",
+        "summary": "Refund payment"
+      }
+    },
+    "/payments/api/payments/cancel": {
+      "post": {
+        "operationId": "cancelPayment",
+        "summary": "Cancel payment"
+      }
+    },
+    "/payments/api/payments/{payment_id}": {
+      "get": {
+        "operationId": "getPaymentById",
+        "summary": "Get payment by id"
+      }
+    },
+    "/payments/api/payments/user/{user_id}": {
+      "get": {
+        "operationId": "listPaymentsByUser",
+        "summary": "List payments for user"
+      }
+    },
+    "/payments/api/payments/order/{order_id}": {
+      "get": {
+        "operationId": "listPaymentsByOrder",
+        "summary": "List payments for order"
+      }
+    }
+  }
+}
