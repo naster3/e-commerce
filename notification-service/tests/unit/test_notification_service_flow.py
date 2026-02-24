@@ -270,6 +270,36 @@ def test_create_notification_returns_none_when_preference_blocks_all_channels(mo
     assert notification is None
 
 
+def test_create_notification_returns_none_when_dedupe_exists_in_repo(monkeypatch):
+    repo = InMemoryNotificationRepo()
+    service = NotificationService(notification_repo=repo)
+
+    monkeypatch.setattr("application.services.notification_service.redis_client.check_dedupe", lambda *_: False)
+
+    first = service.create_notification(
+        {
+            "event_id": "evt-dedupe-1",
+            "event_name": "order.paid",
+            "source": "orders",
+            "data": {"user_id": "u-dup"},
+            "meta": {"dedupe_key": "dedupe-1", "channel_preferences": ["email"]},
+        }
+    )
+    assert first is not None
+
+    second = service.create_notification(
+        {
+            "event_id": "evt-dedupe-2",
+            "event_name": "order.paid",
+            "source": "orders",
+            "data": {"user_id": "u-dup"},
+            "meta": {"dedupe_key": "dedupe-1", "channel_preferences": ["email"]},
+        }
+    )
+
+    assert second is None
+
+
 def test_send_notification_renders_template_before_sending(monkeypatch):
     repo = InMemoryNotificationRepo()
     template_service = TemplateServiceStub(

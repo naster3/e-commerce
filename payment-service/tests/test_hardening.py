@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from typing import cast
 
 import pytest
+import requests
 from flask import Flask
 from sqlalchemy.orm import Session
 
@@ -205,14 +206,15 @@ def test_notification_webhook_contract(monkeypatch):
     class DummyResponse:
         status_code = 202
 
-    def fake_post(url, json, headers, timeout):
+    def fake_request(method, url, json, headers, timeout):
+        captured["method"] = method
         captured["url"] = url
         captured["json"] = json
         captured["headers"] = headers
         captured["timeout"] = timeout
         return DummyResponse()
 
-    monkeypatch.setattr("app.services.external_services.requests.post", fake_post)
+    monkeypatch.setattr("app.services.external_services.requests.request", fake_request)
 
     service = ExternalServices()
     ok = service.send_payment_notification(
@@ -227,9 +229,62 @@ def test_notification_webhook_contract(monkeypatch):
     )
 
     assert ok is True
+    assert captured["method"] == "POST"
     assert captured["url"].endswith("/api/v1/webhooks/payments")
     assert captured["headers"]["X-API-Key"] == "notif-key"
     assert captured["json"]["event_name"] == "payment.approved"
+
+
+def test_external_services_retries_on_transient_timeout(monkeypatch):
+    monkeypatch.setattr(settings, "USER_VALIDATION_ENABLED", True)
+    monkeypatch.setattr(settings, "USER_VALIDATE_PATH", "/api/v1/users/{user_id}")
+    monkeypatch.setattr(settings, "USER_SERVICE_URL", "http://user-service:5001")
+    monkeypatch.setattr(settings, "HTTP_RETRY_ATTEMPTS", 3)
+    monkeypatch.setattr(settings, "HTTP_RETRY_BASE_DELAY_SECONDS", 0)
+    monkeypatch.setattr(settings, "HTTP_RETRY_MAX_DELAY_SECONDS", 0)
+    monkeypatch.setattr(settings, "HTTP_CONNECT_TIMEOUT", 5.0)
+    monkeypatch.setattr(settings, "HTTP_READ_TIMEOUT", 5.0)
+
+    calls = {"count": 0}
+
+    class DummyResponse:
+        status_code = 200
+
+        @staticmethod
+        def json():
+            return {"active": True}
+
+    def fake_request(**kwargs):
+        calls["count"] += 1
+        if calls["count"] == 1:
+            raise requests.Timeout("timeout")
+        return DummyResponse()
+
+    monkeypatch.setattr("app.services.external_services.requests.request", fake_request)
+
+    service = ExternalServices()
+    assert service.validate_user("user-1", "TRACE-1") is True
+    assert calls["count"] == 2
+
+
+def test_webhook_duplicate_short_circuits(monkeypatch):
+    app = Flask(__name__)
+    app.config["TESTING"] = True
+    app.register_blueprint(webhooks_routes.webhook_bp)
+    client = app.test_client()
+
+    gateway = SimpleNamespace(verify_webhook_signature=lambda *_args, **_kwargs: True)
+    monkeypatch.setattr(webhooks_routes.GatewayFactory, "get_gateway", lambda _name: gateway)
+    monkeypatch.setattr(webhooks_routes, "_is_duplicate_webhook_event", lambda **_kwargs: (True, None))
+
+    response = client.post(
+        "/webhooks/stripe",
+        json={"id": "evt_123", "type": "payment_intent.succeeded"},
+        headers={"Stripe-Signature": "sig"},
+    )
+
+    assert response.status_code == 200
+    assert response.get_json()["status"] == "duplicate"
 
 
 def test_payment_service_sanitizes_sensitive_event_fields():

@@ -8,16 +8,27 @@ from typing import Any, Dict, Optional
 import requests
 
 from ..config import settings
+from ..utils.retry import RetryPolicy, retry_with_backoff
 from ..utils.auth import generate_jwt
 
 logger = logging.getLogger(__name__)
+RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
 
 
 class ExternalServices:
     """Client used by payment service to talk to other services."""
 
     def __init__(self):
-        self.timeout = settings.HTTP_TIMEOUT
+        self.timeout = (
+            float(settings.HTTP_CONNECT_TIMEOUT),
+            float(settings.HTTP_READ_TIMEOUT),
+        )
+        self.retry_policy = RetryPolicy(
+            attempts=max(1, int(settings.HTTP_RETRY_ATTEMPTS)),
+            base_delay_seconds=max(0.0, float(settings.HTTP_RETRY_BASE_DELAY_SECONDS)),
+            max_delay_seconds=max(0.0, float(settings.HTTP_RETRY_MAX_DELAY_SECONDS)),
+            jitter=True,
+        )
         self.user_service_url = settings.USER_SERVICE_URL.rstrip("/")
         self.order_service_url = settings.ORDER_SERVICE_URL.rstrip("/")
         self.notification_service_url = settings.NOTIFICATION_SERVICE_URL.rstrip("/")
@@ -54,6 +65,37 @@ class ExternalServices:
 
         return headers
 
+    @staticmethod
+    def _is_retryable_exception(exc: Exception) -> bool:
+        if isinstance(exc, (requests.Timeout, requests.ConnectionError)):
+            return True
+        if isinstance(exc, requests.HTTPError) and exc.response is not None:
+            return exc.response.status_code in RETRYABLE_STATUS_CODES
+        return False
+
+    def _request_with_resilience(
+        self,
+        *,
+        method: str,
+        url: str,
+        trace_id: str,
+        **kwargs: Any,
+    ) -> requests.Response:
+        def _do_request() -> requests.Response:
+            response = requests.request(method=method, url=url, timeout=self.timeout, **kwargs)
+            if response.status_code in RETRYABLE_STATUS_CODES:
+                raise requests.HTTPError(
+                    f"Retryable upstream status {response.status_code} for {method} {url}",
+                    response=response,
+                )
+            return response
+
+        return retry_with_backoff(
+            _do_request,
+            policy=self.retry_policy,
+            should_retry=self._is_retryable_exception,
+        )
+
     def validate_user(self, user_id: str, trace_id: str) -> bool:
         """Validate user existence/status."""
         if not self.user_validation_enabled:
@@ -67,10 +109,11 @@ class ExternalServices:
         try:
             path = self.user_validate_path.format(user_id=user_id)
             url = f"{self.user_service_url}{path}"
-            response = requests.get(
-                url,
+            response = self._request_with_resilience(
+                method="GET",
+                url=url,
+                trace_id=trace_id,
                 headers=self._internal_headers(trace_id),
-                timeout=self.timeout,
             )
 
             if response.status_code == 200:
@@ -108,10 +151,11 @@ class ExternalServices:
             path = self.order_validate_path.format(order_id=order_id)
             url = f"{self.order_service_url}{path}"
 
-            response = requests.get(
-                url,
+            response = self._request_with_resilience(
+                method="GET",
+                url=url,
+                trace_id=trace_id,
                 headers=self._internal_headers(trace_id),
-                timeout=self.timeout,
             )
 
             if response.status_code == 200:
@@ -159,13 +203,14 @@ class ExternalServices:
             path = self.order_payment_update_path.format(order_id=order_id)
             url = f"{self.order_service_url}{path}"
             idempotency_key = f"pay-sync:{payment_id}:{payment_status}"
-            response = requests.post(
-                url,
+            response = self._request_with_resilience(
+                method="POST",
+                url=url,
+                trace_id=trace_id,
                 headers={
                     **self._internal_headers(trace_id),
                     "Idempotency-Key": idempotency_key,
                 },
-                timeout=self.timeout,
             )
             return response.status_code in (200, 202, 409)
 
@@ -217,11 +262,12 @@ class ExternalServices:
                 },
             }
 
-            response = requests.post(
-                url,
+            response = self._request_with_resilience(
+                method="POST",
+                url=url,
+                trace_id=trace_id,
                 json=data,
                 headers=self._internal_headers(trace_id, for_webhook=True),
-                timeout=self.timeout,
             )
 
             if response.status_code in [200, 201, 202]:
