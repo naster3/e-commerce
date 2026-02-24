@@ -15,6 +15,9 @@
 /build
 /dist
 /web/dist
+/web/reports
+/web/test-results
+/web/playwright-report
 
 # misc
 .DS_Store

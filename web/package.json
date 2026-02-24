@@ -11,7 +11,13 @@
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "quality": "pnpm lint && pnpm typecheck && pnpm test && pnpm build"
+    "test:e2e": "playwright test",
+    "test:e2e:headed": "playwright test --headed",
+    "perf:budget": "node ./scripts/check-bundle-budget.mjs",
+    "perf:synthetic": "node ./scripts/synthetic-monitor.mjs",
+    "perf:gate": "pnpm build && pnpm perf:budget",
+    "quality": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
+    "quality:prod": "pnpm quality && pnpm perf:gate"
   },
   "dependencies": {
     "@reduxjs/toolkit": "^2.8.2",
@@ -27,6 +33,7 @@
     "zustand": "^4.5.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.57.0",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^4.2.1",

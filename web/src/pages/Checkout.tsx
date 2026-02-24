@@ -258,6 +258,35 @@ const Checkout = () => {
               }
             />
             {errors.address && <p className="text-sm text-danger">{errors.address}</p>}
+
+            <div className="grid gap-4 md:grid-cols-3">
+              <input
+                className="input"
+                placeholder="Ciudad"
+                value={form.city}
+                onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                  handleChange('city', event.target.value)
+                }
+              />
+              <input
+                className="input"
+                placeholder="Provincia"
+                value={form.province}
+                onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                  handleChange('province', event.target.value)
+                }
+              />
+              <input
+                className="input"
+                placeholder="Codigo postal"
+                value={form.postalCode}
+                onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                  handleChange('postalCode', event.target.value)
+                }
+              />
+            </div>
+            {errors.city && <p className="text-sm text-danger">{errors.city}</p>}
+            {errors.province && <p className="text-sm text-danger">{errors.province}</p>}
           </section>
 
           <section className="space-y-4">

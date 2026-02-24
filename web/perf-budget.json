@@ -1,0 +1,12 @@
+{
+  "bundle": {
+    "entryJsGzipKb": 230,
+    "totalJsGzipKb": 380,
+    "totalCssGzipKb": 70
+  },
+  "webVitals": {
+    "lcpMs": 2500,
+    "ttfbMs": 800
+  }
+}
+
