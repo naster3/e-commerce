@@ -28,6 +28,8 @@ Secrets in scope:
   - `SECRETS_PROVIDER=aws-secrets-manager`
   - `SECRETS_PROVIDER=gcp-secret-manager`
 - `SECRETS_PROVIDER=env` is only allowed for local development/testing.
+- Connectivity preflight passes:
+  - `python scripts/security/verify_secret_manager.py`
 - Health endpoints returning 200 before change:
   - `/health`
   - `/auth/health`

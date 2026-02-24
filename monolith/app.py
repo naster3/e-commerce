@@ -292,6 +292,13 @@ def _build_gateway_app(
 
 
 def create_application() -> Any:
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from shared.security.secrets import validate_secret_provider_connectivity
+
+    # In production strict mode, fail fast if secret manager is unreachable/misconfigured.
+    validate_secret_provider_connectivity()
+
     mounts = _build_mounts()
     loaded_apps: Dict[str, Any] = {}
     mounted_wsgi_apps: Dict[str, Any] = {}

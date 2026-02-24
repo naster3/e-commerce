@@ -12,6 +12,7 @@ from shared.security.secrets import (
     SecretManager,
     SecretManagerConfig,
     get_secret_strict,
+    validate_secret_provider_connectivity,
 )
 
 
@@ -168,5 +169,29 @@ def test_get_secret_strict_with_external_provider_requires_provider_value(monkey
             ValueError, match="Missing required secret in provider 'vault': JWT_SECRET_KEY"
         ):
             get_secret_strict("JWT_SECRET_KEY", default_dev="dev-secret", environment="production")
+    finally:
+        secrets_module._manager = original_manager
+
+
+def test_validate_secret_provider_connectivity_requires_probe_in_production(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("SECRETS_STRICT", "true")
+    monkeypatch.setenv("SECRETS_ALLOW_FALLBACK", "false")
+
+    original_manager = secrets_module._manager
+    manager = SecretManager(
+        SecretManagerConfig(
+            provider="vault",
+            vault_addr="http://vault.local",
+            vault_token="token",
+        )
+    )
+    monkeypatch.setattr(manager, "_read_vault_secret", lambda _name: None)
+    secrets_module._manager = manager
+    try:
+        with pytest.raises(
+            ValueError, match="Missing required secret in provider 'vault': JWT_SECRET_KEY"
+        ):
+            validate_secret_provider_connectivity(environment="production")
     finally:
         secrets_module._manager = original_manager

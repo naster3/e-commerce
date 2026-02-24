@@ -373,3 +373,26 @@ def get_secret_strict(
             )
         return _manager.get(name, default="", required=True)
     return _manager.get(name, default=default_dev, required=False)
+
+
+def validate_secret_provider_connectivity(
+    *,
+    probe_secret_name: Optional[str] = None,
+    environment: Optional[str] = None,
+) -> None:
+    """Validate that production uses and can access an external secret provider.
+
+    This is intended for startup preflight checks in staging/production.
+    """
+    if not (is_production_environment(environment) and secrets_strict_mode(environment)):
+        return
+
+    provider = _normalize_provider(_manager.config.provider)
+    if provider == "env":
+        raise ValueError(
+            "SECRETS_PROVIDER=env is not allowed in production strict mode. "
+            "Use vault, aws-secrets-manager, or gcp-secret-manager."
+        )
+
+    probe_name = probe_secret_name or os.getenv("SECRETS_CONNECTIVITY_PROBE", "JWT_SECRET_KEY")
+    _manager.get(probe_name, default="", required=True)

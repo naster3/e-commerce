@@ -9,6 +9,7 @@ from .secrets import (
     get_secret_strict,
     is_production_environment,
     secrets_strict_mode,
+    validate_secret_provider_connectivity,
 )
 
 __all__ = [
@@ -21,4 +22,5 @@ __all__ = [
     "get_secret_strict",
     "is_production_environment",
     "secrets_strict_mode",
+    "validate_secret_provider_connectivity",
 ]
