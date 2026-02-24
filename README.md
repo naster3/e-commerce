@@ -88,6 +88,12 @@ Backend en: http://localhost:5000
 - Runbook operativo de rotacion:
   - `docs/security/SECRET_ROTATION_RUNBOOK.md`
 
+## Runbooks operativos
+- Secretos/JWT:
+  - `docs/security/SECRET_ROTATION_RUNBOOK.md`
+- Incidentes generales (pago/cola/DB):
+  - `docs/operations/INCIDENT_RESPONSE_RUNBOOK.md`
+
 ## Politica de migraciones DB
 - Politica unificada: `docs/db/MIGRATION_POLICY.md`
 - Baseline de produccion: `docs/db/BASELINE_PRODUCTION.md`
