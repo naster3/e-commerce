@@ -1,0 +1,252 @@
+"""API hardening tests for order-service."""
+
+from types import SimpleNamespace
+
+import pytest
+
+from app import create_app
+from infrastructure import auth as auth_module
+from api import orders_blueprint
+
+
+class DummySession:
+    def close(self):
+        return None
+
+    def rollback(self):
+        return None
+
+    def commit(self):
+        return None
+
+
+class DummyListResponse:
+    def __init__(self, total=0):
+        self.total = total
+
+    def model_dump(self):
+        return {
+            "orders": [],
+            "total": self.total,
+            "page": 1,
+            "pageSize": 20,
+            "totalPages": 0,
+        }
+
+
+class FakeIdempotency:
+    def __init__(self, checker=None):
+        self._checker = checker or (lambda *args, **kwargs: None)
+
+    def check_idempotency_key(self, *args, **kwargs):
+        return self._checker(*args, **kwargs)
+
+    def save_response(self, *args, **kwargs):
+        return None
+
+
+class FakeUoW:
+    def __init__(self, _db, checker=None):
+        self.idempotency = FakeIdempotency(checker=checker)
+
+    def commit(self):
+        return None
+
+
+def _jwt_headers(
+    extra: dict[str, str] | None = None,
+    *,
+    roles: list[str] | None = None,
+) -> dict[str, str]:
+    claims = {"roles": roles} if roles is not None else None
+    token = auth_module.generate_jwt("test-user", claims)
+    headers = {"Authorization": f"Bearer {token}"}
+    if extra:
+        headers.update(extra)
+    return headers
+
+
+@pytest.fixture
+def client(monkeypatch):
+    app = create_app()
+    app.config["TESTING"] = True
+
+    monkeypatch.setattr(auth_module._auth.config, "api_key", "test-key")
+    monkeypatch.setattr(auth_module._auth.config, "environment", "production")
+    monkeypatch.setattr(orders_blueprint, "SessionLocal", lambda: DummySession())
+
+    return app.test_client()
+
+
+def test_orders_list_requires_auth(client):
+    response = client.get("/api/v1/orders")
+    assert response.status_code == 401
+
+
+def test_orders_list_allows_valid_jwt(client, monkeypatch):
+    monkeypatch.setattr(
+        orders_blueprint.order_service,
+        "list_orders",
+        lambda *args, **kwargs: DummyListResponse(total=0),
+    )
+
+    response = client.get("/api/v1/orders", headers=_jwt_headers())
+    assert response.status_code == 200
+
+
+def test_orders_list_rejects_invalid_page(client, monkeypatch):
+    monkeypatch.setattr(
+        orders_blueprint.order_service,
+        "list_orders",
+        lambda *args, **kwargs: DummyListResponse(total=0),
+    )
+
+    response = client.get("/api/v1/orders?page=abc", headers=_jwt_headers())
+    assert response.status_code == 400
+    assert response.get_json()["error"] == "InvalidParameter"
+
+
+def test_orders_list_rejects_invalid_page_size(client, monkeypatch):
+    monkeypatch.setattr(
+        orders_blueprint.order_service,
+        "list_orders",
+        lambda *args, **kwargs: DummyListResponse(total=0),
+    )
+
+    response = client.get("/api/v1/orders?page_size=1000", headers=_jwt_headers())
+    assert response.status_code == 400
+    assert response.get_json()["error"] == "InvalidParameter"
+
+
+def test_statuses_public_catalog_excludes_internal_state(client):
+    response = client.get("/api/v1/orders/statuses", headers=_jwt_headers())
+    assert response.status_code == 200
+
+    statuses = response.get_json()["statuses"]
+    values = {item["value"] for item in statuses}
+    assert "DELIVERED" not in values
+    assert all(item["internal"] is False for item in statuses)
+
+
+def test_statuses_internal_requires_role_token(client):
+    response = client.get("/api/v1/orders/statuses/internal")
+    assert response.status_code == 401
+    assert response.get_json()["error"] == "UNAUTHORIZED"
+
+
+def test_statuses_internal_rejects_jwt_without_required_role(client):
+    token = auth_module.generate_jwt("user-1", {"roles": ["customer"]})
+    response = client.get(
+        "/api/v1/orders/statuses/internal",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 403
+    assert response.get_json()["error"] == "FORBIDDEN"
+
+
+def test_statuses_internal_catalog_includes_delivered_for_admin_role(client):
+    token = auth_module.generate_jwt("admin-1", {"roles": ["admin"]})
+    response = client.get(
+        "/api/v1/orders/statuses/internal",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 200
+
+    statuses = response.get_json()["statuses"]
+    delivered = next(item for item in statuses if item["value"] == "DELIVERED")
+    assert delivered["internal"] is True
+    assert "DELIVERED" in {item["value"] for item in statuses}
+
+
+def test_orders_list_rejects_internal_status_filter(client, monkeypatch):
+    monkeypatch.setattr(
+        orders_blueprint.order_service,
+        "list_orders",
+        lambda *args, **kwargs: DummyListResponse(total=0),
+    )
+    response = client.get(
+        "/api/v1/orders?status=DELIVERED",
+        headers=_jwt_headers(),
+    )
+    assert response.status_code == 400
+    body = response.get_json()
+    assert body["error"] == "InvalidParameter"
+    assert "DELIVERED" not in body["valid_statuses"]
+
+
+def test_create_order_rejects_invalid_json(client, monkeypatch):
+    monkeypatch.setattr(orders_blueprint, "UnitOfWork", lambda db: FakeUoW(db))
+
+    response = client.post(
+        "/api/v1/orders",
+        data="{",
+        content_type="application/json",
+        headers=_jwt_headers({"Idempotency-Key": "idem-create-1"}),
+    )
+    assert response.status_code == 400
+    assert response.get_json()["error"] == "InvalidJSON"
+
+
+def test_create_order_sanitizes_internal_errors(client, monkeypatch):
+    monkeypatch.setattr(orders_blueprint, "UnitOfWork", lambda db: FakeUoW(db))
+    monkeypatch.setattr(
+        orders_blueprint.order_service,
+        "create_order",
+        lambda *args, **kwargs: (_ for _ in ()).throw(Exception("db password leaked")),
+    )
+
+    response = client.post(
+        "/api/v1/orders",
+        json={
+            "customer": {"email": "test@example.com", "name": "John"},
+            "items": [{"sku": "SKU1", "name": "Item", "quantity": 1, "unitPrice": 10}],
+            "shippingAddress": {
+                "street": "Street",
+                "city": "City",
+                "state": "ST",
+                "zipCode": "12345",
+                "country": "US",
+            },
+            "billingAddress": {
+                "street": "Street",
+                "city": "City",
+                "state": "ST",
+                "zipCode": "12345",
+                "country": "US",
+            },
+            "paymentMethod": "card",
+        },
+        headers=_jwt_headers({"Idempotency-Key": "idem-create-2"}),
+    )
+
+    assert response.status_code == 500
+    body = response.get_json()
+    assert body["message"] == "No fue posible crear la orden"
+    assert "password" not in body["message"].lower()
+
+
+def test_ship_requires_idempotency_key(client):
+    response = client.post("/api/v1/orders/ord_123/ship", headers=_jwt_headers())
+    assert response.status_code == 400
+    assert response.get_json()["error"] == "MissingIdempotencyKey"
+
+
+def test_cancel_requires_idempotency_key(client):
+    response = client.post("/api/v1/orders/ord_123/cancel", headers=_jwt_headers())
+    assert response.status_code == 400
+    assert response.get_json()["error"] == "MissingIdempotencyKey"
+
+
+def test_pay_returns_409_on_idempotency_conflict(client, monkeypatch):
+    checker = lambda *args, **kwargs: (_ for _ in ()).throw(
+        ValueError("La clave de idempotencia ya fue usada")
+    )
+    monkeypatch.setattr(orders_blueprint, "UnitOfWork", lambda db: FakeUoW(db, checker=checker))
+
+    response = client.post(
+        "/api/v1/orders/ord_123/pay",
+        headers=_jwt_headers({"Idempotency-Key": "idem-pay-1"}),
+    )
+
+    assert response.status_code == 409
+    assert response.get_json()["error"] == "IdempotencyConflict"

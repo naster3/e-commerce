@@ -1,0 +1,245 @@
+"""Hardening tests for payment-service."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+from typing import cast
+
+import pytest
+from flask import Flask
+from sqlalchemy.orm import Session
+
+from app.config import settings
+from app.routes import payments as payments_routes
+from app.routes import webhooks as webhooks_routes
+from app.services.external_services import ExternalServices
+from app.services.payment_service import PaymentService
+from app.utils import auth as auth_module
+
+
+class DummyDB:
+    def add(self, _obj):
+        return None
+
+    def commit(self):
+        return None
+
+    def rollback(self):
+        return None
+
+
+def _jwt_headers(extra: dict[str, str] | None = None) -> dict[str, str]:
+    token = auth_module.generate_jwt("test-user", {"roles": ["customer"]})
+    headers = {"Authorization": f"Bearer {token}"}
+    if extra:
+        headers.update(extra)
+    return headers
+
+
+@pytest.fixture
+def auth_client(monkeypatch):
+    app = Flask(__name__)
+    app.config["TESTING"] = True
+    app.register_blueprint(payments_routes.payment_bp)
+
+    monkeypatch.setattr(auth_module._auth.config, "api_key", "test-key")
+    monkeypatch.setattr(auth_module._auth.config, "environment", "production")
+    monkeypatch.setattr(payments_routes, "get_db", lambda: DummyDB())
+    monkeypatch.setattr(payments_routes.settings, "ENFORCE_IDEMPOTENCY", True)
+
+    return app.test_client()
+
+
+def _valid_create_payload():
+    return {
+        "user_id": "user_1",
+        "order_id": "order_1",
+        "amount": 100.00,
+        "currency": "USD",
+        "gateway": "STRIPE",
+        "customer_email": "test@example.com",
+        "payment_method_token": "pm_card_visa",
+    }
+
+
+def test_create_requires_idempotency_key(auth_client):
+    response = auth_client.post(
+        "/api/payments/create",
+        json=_valid_create_payload(),
+        headers=_jwt_headers(),
+    )
+    assert response.status_code == 400
+    body = response.get_json()
+    assert body["error"] == "MISSING_IDEMPOTENCY_KEY"
+
+
+def test_create_idempotency_replays_cached_response(auth_client, monkeypatch):
+    store = {}
+
+    def fake_find(_db, *, idempotency_key, method, path):
+        return store.get((idempotency_key, method, path))
+
+    def fake_save(
+        _db,
+        *,
+        idempotency_key,
+        method,
+        path,
+        request_hash,
+        response_status,
+        response_body,
+    ):
+        store[(idempotency_key, method, path)] = SimpleNamespace(
+            request_hash=request_hash,
+            response_status=response_status,
+            response_body=response_body,
+        )
+
+    class FakePaymentService:
+        calls = 0
+
+        def __init__(self, _db):
+            return None
+
+        def create_payment(self, _request_data, _trace_id):
+            FakePaymentService.calls += 1
+            return SimpleNamespace(
+                to_dict=lambda: {
+                    "id": "pay_123",
+                    "trace_id": "PAY-TRACE",
+                    "status": "APPROVED",
+                    "amount": 100.0,
+                    "currency": "USD",
+                }
+            )
+
+    monkeypatch.setattr(payments_routes, "_find_idempotency_record", fake_find)
+    monkeypatch.setattr(payments_routes, "_save_idempotency_record", fake_save)
+    monkeypatch.setattr(payments_routes, "PaymentService", FakePaymentService)
+
+    headers = _jwt_headers({"Idempotency-Key": "idem-1"})
+    payload = _valid_create_payload()
+
+    first = auth_client.post("/api/payments/create", json=payload, headers=headers)
+    second = auth_client.post("/api/payments/create", json=payload, headers=headers)
+
+    assert first.status_code == 201
+    assert second.status_code == 201
+    assert FakePaymentService.calls == 1
+    assert second.get_json()["id"] == "pay_123"
+
+
+def test_user_payments_rejects_invalid_limit(auth_client):
+    response = auth_client.get(
+        "/api/payments/user/user_1?limit=abc",
+        headers=_jwt_headers(),
+    )
+    assert response.status_code == 400
+    body = response.get_json()
+    assert body["error"] == "INVALID_PARAMETER"
+
+
+def test_get_payment_by_id_success(auth_client, monkeypatch):
+    payment_id = "cd0d70a5-8fa6-414a-874b-92d4f3395a7c"
+
+    class FakePaymentService:
+        def __init__(self, _db):
+            return None
+
+        def get_payment(self, requested_id):
+            assert requested_id == payment_id
+            return SimpleNamespace(
+                to_dict=lambda: {
+                    "id": payment_id,
+                    "status": "APPROVED",
+                    "amount": 99.99,
+                    "currency": "USD",
+                }
+            )
+
+    monkeypatch.setattr(payments_routes, "PaymentService", FakePaymentService)
+
+    response = auth_client.get(
+        f"/api/payments/{payment_id}",
+        headers=_jwt_headers(),
+    )
+
+    assert response.status_code == 200
+    body = response.get_json()
+    assert body["id"] == payment_id
+    assert body["status"] == "APPROVED"
+
+
+def test_get_payment_rejects_invalid_uuid(auth_client):
+    response = auth_client.get(
+        "/api/payments/not-a-uuid",
+        headers=_jwt_headers(),
+    )
+
+    assert response.status_code == 400
+    body = response.get_json()
+    assert body["error"] == "INVALID_UUID"
+
+
+def test_health_does_not_leak_internal_error(monkeypatch):
+    app = Flask(__name__)
+    app.config["TESTING"] = True
+    app.register_blueprint(webhooks_routes.health_bp)
+    client = app.test_client()
+
+    monkeypatch.setattr(webhooks_routes, "get_db", lambda: (_ for _ in ()).throw(Exception("db password leaked")))
+
+    response = client.get("/health")
+    assert response.status_code == 503
+    body = response.get_json()
+    assert body["error"] == "dependency_check_failed"
+
+
+def test_notification_webhook_contract(monkeypatch):
+    monkeypatch.setattr(settings, "NOTIFICATION_SERVICE_URL", "http://notification-service:8000")
+    monkeypatch.setattr(settings, "NOTIFICATION_WEBHOOK_PATH", "/api/v1/webhooks/payments")
+    monkeypatch.setattr(settings, "NOTIFICATION_WEBHOOK_API_KEY", "notif-key")
+
+    captured = {}
+
+    class DummyResponse:
+        status_code = 202
+
+    def fake_post(url, json, headers, timeout):
+        captured["url"] = url
+        captured["json"] = json
+        captured["headers"] = headers
+        captured["timeout"] = timeout
+        return DummyResponse()
+
+    monkeypatch.setattr("app.services.external_services.requests.post", fake_post)
+
+    service = ExternalServices()
+    ok = service.send_payment_notification(
+        payment_id="pay-1",
+        user_id="user-1",
+        order_id="order-1",
+        status="APPROVED",
+        amount=10.0,
+        currency="USD",
+        customer_email="u@example.com",
+        trace_id="TRC-1",
+    )
+
+    assert ok is True
+    assert captured["url"].endswith("/api/v1/webhooks/payments")
+    assert captured["headers"]["X-API-Key"] == "notif-key"
+    assert captured["json"]["event_name"] == "payment.approved"
+
+
+def test_payment_service_sanitizes_sensitive_event_fields():
+    service = PaymentService(db=cast(Session, DummyDB()))
+    result = service._sanitize_for_event(
+        {
+            "payment_method_token": "pm_secret",
+            "nested": {"client_secret": "cs_secret", "ok": 1},
+        }
+    )
+    assert result["payment_method_token"] == "***"
+    assert result["nested"]["client_secret"] == "***"
+    assert result["nested"]["ok"] == 1
