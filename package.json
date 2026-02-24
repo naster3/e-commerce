@@ -12,10 +12,13 @@
     "lint:web": "pnpm --dir .\\web lint",
     "typecheck:web": "pnpm --dir .\\web typecheck",
     "test:web": "pnpm --dir .\\web test",
+    "test:web:e2e": "pnpm --dir .\\web test:e2e",
     "quality:web": "pnpm --dir .\\web quality",
+    "quality:web:prod": "pnpm --dir .\\web quality:prod",
     "test:contracts": ".\\.venv\\Scripts\\python.exe -m pytest tests/contracts -q",
     "test:ops:observability": ".\\.venv\\Scripts\\python.exe -m pytest tests/contracts/test_observability_assets.py -q",
-    "test:ops:docs": ".\\.venv\\Scripts\\python.exe -m pytest tests/contracts/test_security_runbook.py tests/contracts/test_incident_runbook.py tests/contracts/test_performance_docs.py -q",
-    "test:e2e:monolith": ".\\.venv\\Scripts\\python.exe -m pytest tests/e2e/test_monolith_modular_runtime.py -q"
+    "test:ops:docs": ".\\.venv\\Scripts\\python.exe -m pytest tests/contracts/test_security_runbook.py tests/contracts/test_incident_runbook.py tests/contracts/test_performance_docs.py tests/contracts/test_db_drill_operability.py tests/contracts/test_oncall_alerting.py tests/contracts/test_ci_cd_assets.py -q",
+    "test:e2e:monolith": ".\\.venv\\Scripts\\python.exe -m pytest tests/e2e/test_monolith_modular_runtime.py -q",
+    "ops:secrets:preflight": ".\\.venv\\Scripts\\python.exe scripts/security/verify_secret_manager.py"
   }
 }

@@ -1,0 +1,121 @@
+name: Scheduled Ops Validation
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/30 * * * *"
+
+jobs:
+  scheduled-web-e2e:
+    name: Scheduled Web E2E
+    runs-on: ubuntu-latest
+    env:
+      VITE_MONOLITH_URL: http://127.0.0.1:5000
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "pnpm"
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install dependencies and browser
+        run: |
+          pnpm --dir ./web install --frozen-lockfile
+          pnpm --dir ./web exec playwright install --with-deps chromium
+
+      - name: Run critical browser E2E
+        run: pnpm --dir ./web test:e2e
+
+  synthetic-web-monitor:
+    name: Synthetic Web Monitor
+    runs-on: ubuntu-latest
+    env:
+      VITE_MONOLITH_URL: http://127.0.0.1:5000
+      SYNTHETIC_BASE_URL: http://127.0.0.1:4173
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "pnpm"
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install dependencies and browser
+        run: |
+          pnpm --dir ./web install --frozen-lockfile
+          pnpm --dir ./web exec playwright install --with-deps chromium
+
+      - name: Build and run synthetic monitor
+        run: |
+          pnpm --dir ./web build
+          pnpm --dir ./web preview --host 127.0.0.1 --port 4173 &
+          sleep 5
+          pnpm --dir ./web perf:synthetic
+
+      - name: Upload synthetic report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-synthetic-report
+          path: web/reports/synthetic-monitor.json
+
+  backend-load-smoke:
+    name: Backend Load Smoke
+    if: ${{ secrets.MONOLITH_BASE_URL != '' }}
+    runs-on: ubuntu-latest
+    env:
+      MONOLITH_BASE_URL: ${{ secrets.MONOLITH_BASE_URL }}
+      MONOLITH_LOAD: "1"
+      MONOLITH_NOTIFICATION_WEBHOOK_KEY: ${{ secrets.MONOLITH_NOTIFICATION_WEBHOOK_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run load smoke
+        run: pytest tests/load/test_monolith_load_resilience.py -q -m load
+
+  contracts-and-runbooks:
+    name: Contracts and Runbooks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run operational contract suites
+        run: >
+          pytest
+          tests/contracts/test_observability_assets.py
+          tests/contracts/test_security_runbook.py
+          tests/contracts/test_incident_runbook.py
+          tests/contracts/test_performance_docs.py
+          tests/contracts/test_db_migration_policy.py
+          tests/contracts/test_db_drill_operability.py
+          tests/contracts/test_oncall_alerting.py
+          tests/contracts/test_frontend_production_assets.py
+          -q
