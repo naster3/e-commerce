@@ -23,7 +23,11 @@ Secrets in scope:
 
 ## Preconditions
 - `SECRETS_STRICT=true` in production.
-- Secret source configured (`SECRETS_PROVIDER=env|vault`).
+- Secret source configured with external manager in production:
+  - `SECRETS_PROVIDER=vault`
+  - `SECRETS_PROVIDER=aws-secrets-manager`
+  - `SECRETS_PROVIDER=gcp-secret-manager`
+- `SECRETS_PROVIDER=env` is only allowed for local development/testing.
 - Health endpoints returning 200 before change:
   - `/health`
   - `/auth/health`

@@ -18,6 +18,9 @@ def test_secret_rotation_runbook_contains_required_sections() -> None:
     required_markers = [
         "## Rotation Calendar",
         "## Procedure A: JWT Key Rotation (kid-based, no downtime)",
+        "SECRETS_PROVIDER=vault",
+        "SECRETS_PROVIDER=aws-secrets-manager",
+        "SECRETS_PROVIDER=gcp-secret-manager",
         "## Rollback Plan (Operational)",
         "## Evidence and Audit Artifacts",
     ]
