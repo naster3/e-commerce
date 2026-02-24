@@ -1,0 +1,66 @@
+{
+  "run": {
+    "collection": "Order_Service_Collection.postman_collection.json",
+    "environment": "Order_Service_Development.postman_environment.json",
+    "globals": {},
+    "iterationCount": 1,
+    "iterationData": [],
+    "folder": [],
+    "timeout": 30000,
+    "timeoutRequest": 10000,
+    "timeoutScript": 5000,
+    "delayRequest": 0,
+    "ignoreRedirects": false,
+    "insecure": false,
+    "bail": false,
+    "suppressExitCode": false,
+    "reporters": ["cli", "htmlextra", "junit"],
+    "reporter": {
+      "cli": {
+        "noAssertions": false,
+        "noSuccessAssertions": false,
+        "noConsole": false,
+        "noSummary": false,
+        "noFailures": false
+      },
+      "htmlextra": {
+        "export": "newman-reports/full-report.html",
+        "template": null,
+        "logs": true,
+        "darkTheme": false,
+        "testPaging": false,
+        "browserTitle": "Order Service API Tests",
+        "title": "Order Service - Complete Test Report",
+        "titleSize": 4,
+        "omitHeaders": false,
+        "skipHeaders": [],
+        "hideRequest": false,
+        "hideResponse": false,
+        "showOnlyFails": false,
+        "showEnvironmentData": true,
+        "skipEnvironmentVars": [],
+        "showGlobalData": false,
+        "skipGlobalVars": [],
+        "skipSensitiveData": true,
+        "showMarkdownLinks": true,
+        "noSyntaxHighlighting": false,
+        "omitRequestBodies": false,
+        "omitResponseBodies": false,
+        "skipFolders": [],
+        "skipRequests": []
+      },
+      "junit": {
+        "export": "newman-reports/junit-report.xml"
+      }
+    },
+    "color": "auto",
+    "sslClientCert": null,
+    "sslClientKey": null,
+    "sslClientPassphrase": null,
+    "sslClientCertList": [],
+    "sslExtraCaCerts": null,
+    "requestAgents": {},
+    "cookieJar": null,
+    "verbose": false
+  }
+}
