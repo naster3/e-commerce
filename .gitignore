@@ -46,6 +46,7 @@ htmlcov/
 /sanity/node_modules
 /sanity/dist
 /sanity/.env
+/sanity/.sanity
 
 # monolith
 /monolith/.env
@@ -54,6 +55,7 @@ htmlcov/
 /sanity_services/.env
 /shooping/backend/.env
 /.runtime
+/postgres_credenciales.txt
 
 # vercel
 .vercel

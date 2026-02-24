@@ -12,6 +12,7 @@
     "lint:web": "pnpm --dir .\\web lint",
     "typecheck:web": "pnpm --dir .\\web typecheck",
     "test:web": "pnpm --dir .\\web test",
-    "quality:web": "pnpm --dir .\\web quality"
+    "quality:web": "pnpm --dir .\\web quality",
+    "test:e2e:monolith": ".\\.venv\\Scripts\\python.exe -m pytest tests/e2e/test_monolith_modular_runtime.py -q"
   }
 }
