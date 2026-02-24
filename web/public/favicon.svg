@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Naster Shoes">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f4f1ec" />
+      <stop offset="100%" stop-color="#e6dfd7" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#g)" />
+  <path d="M10 38c8-2 16-6 24-12 7-5 16-8 24-8 4 0 8 1 12 3" fill="none" stroke="#1f2937" stroke-width="3" stroke-linecap="round" />
+  <path d="M10 38c1 6 8 11 18 12h32c7 0 13-4 15-10" fill="none" stroke="#1f2937" stroke-width="3" stroke-linecap="round" />
+</svg>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600" role="img" aria-label="Shoe placeholder">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f4f1ec" />
+      <stop offset="100%" stop-color="#e6dfd7" />
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#bg)" />
+  <g fill="none" stroke="#2a2a2a" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M120 360c80-20 160-60 240-120 70-50 160-80 240-80 40 0 80 10 120 30" />
+    <path d="M120 360c10 60 80 110 180 120h320c70 0 130-40 150-100" />
+    <circle cx="560" cy="320" r="10" />
+  </g>
+  <text x="60" y="90" font-family="Arial, sans-serif" font-size="36" fill="#1f1f1f">Naster Shoes</text>
+  <text x="60" y="130" font-family="Arial, sans-serif" font-size="20" fill="#5a5a5a">Placeholder image</text>
+</svg>

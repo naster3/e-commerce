@@ -1,0 +1,93 @@
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  body {
+    @apply bg-sand text-ink antialiased;
+    font-feature-settings: 'ss01' on, 'ss03' on;
+  }
+
+  *:focus-visible {
+    @apply outline-none ring-2 ring-primary-500 ring-offset-2 ring-offset-sand;
+  }
+
+  h1 {
+    @apply text-[2rem] leading-10 font-semibold;
+  }
+
+  h2 {
+    @apply text-2xl leading-8 font-semibold;
+  }
+
+  p {
+    @apply text-base leading-6;
+  }
+
+  input,
+  select,
+  textarea,
+  button {
+    @apply text-base;
+  }
+
+  button:disabled {
+    @apply cursor-not-allowed opacity-60;
+  }
+}
+
+@layer components {
+  .container-shell {
+    @apply mx-auto w-full max-w-[1200px] px-4 md:px-8;
+  }
+
+  .surface {
+    @apply rounded-2xl border border-line bg-surface shadow-card;
+  }
+
+  .page-title {
+    @apply text-3xl font-semibold leading-10 text-ink md:text-4xl;
+  }
+
+  .section-title {
+    @apply text-2xl font-semibold leading-8 text-ink;
+  }
+
+  .caption {
+    @apply text-sm font-medium uppercase tracking-[0.14em] text-slate-500;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center rounded-xl px-4 py-3 text-base font-semibold transition;
+  }
+
+  .btn-primary {
+    @apply bg-primary-500 text-white hover:bg-primary-600;
+  }
+
+  .btn-secondary {
+    @apply border border-line bg-surface text-ink hover:bg-slate-50;
+  }
+
+  .btn-danger {
+    @apply bg-danger text-white hover:bg-red-700;
+  }
+
+  .btn-sm {
+    @apply rounded-lg px-3 py-2 text-sm;
+  }
+
+  .card {
+    @apply surface p-6;
+  }
+
+  .input {
+    @apply block w-full rounded-xl border border-line bg-surface px-4 py-3 text-base text-ink placeholder:text-slate-400;
+  }
+}
