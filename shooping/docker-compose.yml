@@ -1,0 +1,60 @@
+
+services:
+  # Base de datos PostgreSQL
+  db:
+    image: postgres:15-alpine
+    container_name: cart-db
+    environment:
+      POSTGRES_USER: cartuser
+      POSTGRES_PASSWORD: cartpass
+      POSTGRES_DB: cart_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cartuser"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis para cache
+  redis:
+    image: redis:7-alpine
+    container_name: cart-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # API Flask
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: cart-api
+    environment:
+      DATABASE_URL: postgresql://cartuser:cartpass@db:5432/cart_db
+      REDIS_ENABLED: "true"
+      REDIS_URL: redis://redis:6379/0
+      FLASK_ENV: development
+      PORT: 5000
+      CORS_ORIGINS: http://localhost:3000,http://localhost:5173
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./api:/app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: python app.py
+volumes:
+  postgres_data:
+  redis_data:

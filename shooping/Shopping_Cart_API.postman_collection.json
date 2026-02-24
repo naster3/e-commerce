@@ -1,0 +1,340 @@
+{
+	"info": {
+		"_postman_id": "shopping-cart-service-001",
+		"name": "Shopping Cart API",
+		"description": "API completa del servicio de carrito de compras",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "Health Check",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{base_url}}/health",
+					"host": ["{{base_url}}"],
+					"path": ["health"]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Create Cart",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"if (pm.response.code === 201) {",
+							"    var jsonData = pm.response.json();",
+							"    pm.environment.set(\"cart_id\", jsonData.id);",
+							"}"
+						],
+						"type": "text/javascript"
+					}
+				}
+			],
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"currency\": \"DOP\"\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/carts",
+					"host": ["{{base_url}}"],
+					"path": ["carts"]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Create Cart with User",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"if (pm.response.code === 201) {",
+							"    var jsonData = pm.response.json();",
+							"    pm.environment.set(\"user_cart_id\", jsonData.id);",
+							"}"
+						],
+						"type": "text/javascript"
+					}
+				}
+			],
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"user_id\": \"user_123\",\n  \"currency\": \"DOP\"\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/carts",
+					"host": ["{{base_url}}"],
+					"path": ["carts"]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Get Cart",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{base_url}}/carts/{{cart_id}}",
+					"host": ["{{base_url}}"],
+					"path": ["carts", "{{cart_id}}"]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Add Item - Shirt",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							"if (pm.response.code === 200) {",
+							"    var jsonData = pm.response.json();",
+							"    if (jsonData.items && jsonData.items.length > 0) {",
+							"        pm.environment.set(\"item_id\", jsonData.items[0].id);",
+							"    }",
+							"}"
+						],
+						"type": "text/javascript"
+					}
+				}
+			],
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"sku\": \"SHIRT-001\",\n  \"name\": \"Camisa de algodón azul\",\n  \"qty\": 2,\n  \"unit_price\": \"899.00\",\n  \"metadata\": {\n    \"size\": \"M\",\n    \"color\": \"blue\"\n  }\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/carts/{{cart_id}}/items",
+					"host": ["{{base_url}}"],
+					"path": ["carts", "{{cart_id}}", "items"]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Add Item - Pants",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"sku\": \"PANTS-001\",\n  \"name\": \"Pantalón de mezclilla negro\",\n  \"qty\": 1,\n  \"unit_price\": \"1499.00\",\n  \"metadata\": {\n    \"size\": \"32\",\n    \"color\": \"black\"\n  }\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/carts/{{cart_id}}/items",
+					"host": ["{{base_url}}"],
+					"path": ["carts", "{{cart_id}}", "items"]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Add Item - Shoes",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"sku\": \"SHOES-001\",\n  \"name\": \"Zapatos deportivos blancos\",\n  \"qty\": 1,\n  \"unit_price\": \"2499.00\",\n  \"metadata\": {\n    \"size\": \"42\",\n    \"color\": \"white\"\n  }\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/carts/{{cart_id}}/items",
+					"host": ["{{base_url}}"],
+					"path": ["carts", "{{cart_id}}", "items"]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Add Item - Dress",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"sku\": \"DRESS-001\",\n  \"name\": \"Vestido floral verano\",\n  \"qty\": 1,\n  \"unit_price\": \"1299.00\",\n  \"metadata\": {\n    \"size\": \"S\",\n    \"color\": \"floral\"\n  }\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/carts/{{cart_id}}/items",
+					"host": ["{{base_url}}"],
+					"path": ["carts", "{{cart_id}}", "items"]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Add Item - T-Shirt",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"sku\": \"TSHIRT-001\",\n  \"name\": \"Camiseta básica blanca\",\n  \"qty\": 3,\n  \"unit_price\": \"399.00\",\n  \"metadata\": {\n    \"size\": \"L\",\n    \"color\": \"white\"\n  }\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/carts/{{cart_id}}/items",
+					"host": ["{{base_url}}"],
+					"path": ["carts", "{{cart_id}}", "items"]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Update Item Quantity",
+			"request": {
+				"method": "PATCH",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"qty\": 5\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/carts/{{cart_id}}/items/{{item_id}}",
+					"host": ["{{base_url}}"],
+					"path": ["carts", "{{cart_id}}", "items", "{{item_id}}"]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Remove Item",
+			"request": {
+				"method": "DELETE",
+				"header": [],
+				"url": {
+					"raw": "{{base_url}}/carts/{{cart_id}}/items/{{item_id}}",
+					"host": ["{{base_url}}"],
+					"path": ["carts", "{{cart_id}}", "items", "{{item_id}}"]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Calculate Prices",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{base_url}}/carts/{{cart_id}}/prices",
+					"host": ["{{base_url}}"],
+					"path": ["carts", "{{cart_id}}", "prices"]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Merge Carts",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"source_cart_id\": \"{{cart_id}}\"\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/carts/{{user_cart_id}}/merge",
+					"host": ["{{base_url}}"],
+					"path": ["carts", "{{user_cart_id}}", "merge"]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Checkout",
+			"request": {
+				"method": "POST",
+				"header": [],
+				"url": {
+					"raw": "{{base_url}}/carts/{{cart_id}}/checkout",
+					"host": ["{{base_url}}"],
+					"path": ["carts", "{{cart_id}}", "checkout"]
+				}
+			},
+			"response": []
+		}
+	],
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"exec": [""]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"exec": [""]
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://localhost:5000/api/v1",
+			"type": "string"
+		}
+	]
+}

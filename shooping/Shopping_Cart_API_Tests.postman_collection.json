@@ -1,0 +1,450 @@
+{
+	"info": {
+		"_postman_id": "shopping-cart-tests-001",
+		"name": "Shopping Cart API - Tests",
+		"description": "Colección con tests automatizados completos",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "Complete Flow Test",
+			"item": [
+				{
+					"name": "1. Health Check",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Response has status property\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.have.property('status');",
+									"    pm.expect(jsonData.status).to.eql('healthy');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/health",
+							"host": ["{{base_url}}"],
+							"path": ["health"]
+						}
+					}
+				},
+				{
+					"name": "2. Create Cart",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 201\", function () {",
+									"    pm.response.to.have.status(201);",
+									"});",
+									"",
+									"pm.test(\"Cart has ID\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.have.property('id');",
+									"    pm.environment.set(\"cart_id\", jsonData.id);",
+									"});",
+									"",
+									"pm.test(\"Cart is active\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.status).to.eql('active');",
+									"});",
+									"",
+									"pm.test(\"Cart has correct currency\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.currency).to.eql('DOP');",
+									"});",
+									"",
+									"pm.test(\"Cart starts empty\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.items).to.be.an('array').that.is.empty;",
+									"    pm.expect(jsonData.items_count).to.eql(0);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"currency\": \"DOP\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/carts",
+							"host": ["{{base_url}}"],
+							"path": ["carts"]
+						}
+					}
+				},
+				{
+					"name": "3. Add First Item",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Cart has 1 item\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.items).to.have.lengthOf(1);",
+									"    pm.expect(jsonData.items_count).to.eql(1);",
+									"    pm.environment.set(\"item_id\", jsonData.items[0].id);",
+									"});",
+									"",
+									"pm.test(\"Item has correct properties\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    var item = jsonData.items[0];",
+									"    pm.expect(item.sku).to.eql('SHIRT-001');",
+									"    pm.expect(item.qty).to.eql(2);",
+									"});",
+									"",
+									"pm.test(\"Subtotal is calculated\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(parseFloat(jsonData.subtotal.amount)).to.be.above(0);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"sku\": \"SHIRT-001\",\n  \"name\": \"Camisa de algodón azul\",\n  \"qty\": 2,\n  \"unit_price\": \"899.00\",\n  \"metadata\": {\n    \"size\": \"M\",\n    \"color\": \"blue\"\n  }\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/carts/{{cart_id}}/items",
+							"host": ["{{base_url}}"],
+							"path": ["carts", "{{cart_id}}", "items"]
+						}
+					}
+				},
+				{
+					"name": "4. Add Second Item",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Cart has 2 items\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.items).to.have.lengthOf(2);",
+									"    pm.expect(jsonData.items_count).to.eql(2);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"sku\": \"PANTS-001\",\n  \"name\": \"Pantalón de mezclilla negro\",\n  \"qty\": 1,\n  \"unit_price\": \"1499.00\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/carts/{{cart_id}}/items",
+							"host": ["{{base_url}}"],
+							"path": ["carts", "{{cart_id}}", "items"]
+						}
+					}
+				},
+				{
+					"name": "5. Update Item Quantity",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Item quantity updated\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    var item = jsonData.items.find(i => i.id === pm.environment.get('item_id'));",
+									"    pm.expect(item.qty).to.eql(5);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"qty\": 5\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/carts/{{cart_id}}/items/{{item_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["carts", "{{cart_id}}", "items", "{{item_id}}"]
+						}
+					}
+				},
+				{
+					"name": "6. Calculate Prices",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Tax is calculated (ITBIS 18%)\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    var subtotal = parseFloat(jsonData.subtotal.amount);",
+									"    var tax = parseFloat(jsonData.tax_total.amount);",
+									"    var expectedTax = subtotal * 0.18;",
+									"    pm.expect(tax).to.be.closeTo(expectedTax, 0.01);",
+									"});",
+									"",
+									"pm.test(\"Grand total is correct\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    var subtotal = parseFloat(jsonData.subtotal.amount);",
+									"    var tax = parseFloat(jsonData.tax_total.amount);",
+									"    var discount = parseFloat(jsonData.discount_total.amount);",
+									"    var shipping = parseFloat(jsonData.shipping_total.amount);",
+									"    var grandTotal = parseFloat(jsonData.grand_total.amount);",
+									"    var expectedTotal = subtotal - discount + tax + shipping;",
+									"    pm.expect(grandTotal).to.be.closeTo(expectedTotal, 0.01);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/carts/{{cart_id}}/prices",
+							"host": ["{{base_url}}"],
+							"path": ["carts", "{{cart_id}}", "prices"]
+						}
+					}
+				},
+				{
+					"name": "7. Get Cart",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Cart has correct ID\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.id).to.eql(pm.environment.get('cart_id'));",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/carts/{{cart_id}}",
+							"host": ["{{base_url}}"],
+							"path": ["carts", "{{cart_id}}"]
+						}
+					}
+				},
+				{
+					"name": "8. Checkout",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 200\", function () {",
+									"    pm.response.to.have.status(200);",
+									"});",
+									"",
+									"pm.test(\"Cart is checked out\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData.status).to.eql('checked_out');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/carts/{{cart_id}}/checkout",
+							"host": ["{{base_url}}"],
+							"path": ["carts", "{{cart_id}}", "checkout"]
+						}
+					}
+				}
+			]
+		},
+		{
+			"name": "Error Cases",
+			"item": [
+				{
+					"name": "Invalid Cart ID",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 404\", function () {",
+									"    pm.response.to.have.status(404);",
+									"});",
+									"",
+									"pm.test(\"Error has code\", function () {",
+									"    var jsonData = pm.response.json();",
+									"    pm.expect(jsonData).to.have.property('code');",
+									"    pm.expect(jsonData.code).to.eql('CART_NOT_FOUND');",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/carts/00000000-0000-0000-0000-000000000000",
+							"host": ["{{base_url}}"],
+							"path": ["carts", "00000000-0000-0000-0000-000000000000"]
+						}
+					}
+				},
+				{
+					"name": "Invalid Quantity (0)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 400\", function () {",
+									"    pm.response.to.have.status(400);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"sku\": \"TEST-001\",\n  \"name\": \"Test Item\",\n  \"qty\": 0,\n  \"unit_price\": \"10.00\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/carts/{{cart_id}}/items",
+							"host": ["{{base_url}}"],
+							"path": ["carts", "{{cart_id}}", "items"]
+						}
+					}
+				},
+				{
+					"name": "Invalid Quantity (>10)",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									"pm.test(\"Status code is 400\", function () {",
+									"    pm.response.to.have.status(400);",
+									"});"
+								],
+								"type": "text/javascript"
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"sku\": \"TEST-001\",\n  \"name\": \"Test Item\",\n  \"qty\": 11,\n  \"unit_price\": \"10.00\"\n}"
+						},
+						"url": {
+							"raw": "{{base_url}}/carts/{{cart_id}}/items",
+							"host": ["{{base_url}}"],
+							"path": ["carts", "{{cart_id}}", "items"]
+						}
+					}
+				}
+			]
+		}
+	],
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://localhost:5000/api/v1",
+			"type": "string"
+		}
+	]
+}
