@@ -19,7 +19,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from shared.http import register_standard_error_handlers, register_trace_middleware
-from shared.runtime import RuntimeLifecycle
+from shared.runtime import RuntimeLifecycle, should_auto_create_schema
 
 
 logging.basicConfig(
@@ -68,11 +68,17 @@ def create_app():
         },
     )
 
-    try:
-        db_config.create_tables()
-        logger.info("Database tables created/verified")
-    except Exception as exc:
-        logger.error("Error creating tables: %s", exc)
+    if should_auto_create_schema(
+        os.getenv("FLASK_ENV", "production"),
+        service_flag="SHOPPING_AUTO_CREATE_SCHEMA",
+    ):
+        try:
+            db_config.create_tables()
+            logger.info("Database tables created/verified")
+        except Exception as exc:
+            logger.error("Error creating tables: %s", exc)
+    else:
+        logger.info("Skipping ORM auto-create for shopping-service. Use migrations.")
 
     app.register_blueprint(health_bp, url_prefix="/api/v1")
     app.register_blueprint(carts_bp, url_prefix="/api/v1")

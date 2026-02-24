@@ -43,11 +43,13 @@ pnpm run dev:all:stop
 
 ### Variables de entorno (frontend)
 ```
+VITE_MONOLITH_URL=http://127.0.0.1:5000
 VITE_SANITY_PROJECT_ID=your_project_id
 VITE_SANITY_DATASET=production
 VITE_SANITY_API_VERSION=2024-01-01
 VITE_SANITY_TOKEN=
 ```
+En produccion `VITE_MONOLITH_URL` es obligatorio.
 `VITE_SANITY_TOKEN` es opcional (solo para previews o datasets privados).
 
 ## Como correr Sanity Studio
@@ -68,6 +70,16 @@ copy monolith\.env.example monolith\.env
 python monolith\run.py
 ```
 Backend en: http://localhost:5000
+
+## Politica de migraciones DB
+- Politica unificada: `docs/db/MIGRATION_POLICY.md`
+- Baseline de produccion: `docs/db/BASELINE_PRODUCTION.md`
+- Estrategia de rollback: `docs/db/ROLLBACK_STRATEGY.md`
+- Manifest por servicio: `docs/db/migration_manifest.json`
+
+Regla operativa:
+- En produccion, no usar `create_all()` automatico.
+- Aplicar migraciones versionadas por servicio y rollback definido.
 
 ## Entorno Python unificado (todos los modulos)
 - Un solo virtualenv: `/.venv`
@@ -121,7 +133,7 @@ Frontend (`web/`):
 - `web/src/app/` shell de app y router (`/` y `/commerce/*`)
 - `web/src/pages/` flujo storefront clasico
 - `web/src/features/commerce/` modulo commerce integrado
-- `web/src/components/`, `web/src/context/`, `web/src/lib/`, `web/src/shared/`
+- `web/src/components/`, `web/src/legacy/`, `web/src/lib/`, `web/src/shared/`
 - `web/public/` assets publicos
 
 Backend monolitico modular:
@@ -137,6 +149,13 @@ Backend monolitico modular:
 ## Deploy
 - Frontend: Vercel o Netlify
 - Sanity Studio: Sanity Hosted (sanity deploy)
+
+## E2E runtime del monolito
+Con servicios levantados:
+```bash
+set MONOLITH_E2E=1
+pnpm run test:e2e:monolith
+```
 
 ## Seeds rapidos
 Crea al menos 12 productos en Sanity con:
