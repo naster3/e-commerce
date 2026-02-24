@@ -1,0 +1,26 @@
+{
+  "event_id": "evt_payment_failed_001",
+  "event_name": "payment.failed",
+  "occurred_at": "2025-10-28T14:30:00Z",
+  "source": "payment-service",
+  "version": "1.0",
+  "data": {
+    "user_id": "usr_67890",
+    "email": "customer@example.com",
+    "phone_e164": "+18095559876",
+    "payment_id": "pay_456789",
+    "order_id": "ord_987654",
+    "amount": 89.95,
+    "currency": "USD",
+    "payment_method": "credit_card",
+    "card_last4": "4242",
+    "failure_reason": "insufficient_funds",
+    "failure_message": "Your card has insufficient funds",
+    "retry_url": "https://shop.example.com/checkout/retry/pay_456789"
+  },
+  "meta": {
+    "locale": "en",
+    "channel_preferences": ["email"],
+    "dedupe_key": "payment.failed:pay_456789:usr_67890"
+  }
+}

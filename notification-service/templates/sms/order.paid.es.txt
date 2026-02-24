@@ -1,0 +1,11 @@
+¡Pedido confirmado! 🎉
+
+Hola {{ shipping_address.name }},
+
+Tu pedido #{{ order_number }} por ${{ "%.2f" | format(order_total) }} {{ currency }} ha sido procesado exitosamente.
+
+Entrega estimada: {{ estimated_delivery | date }}
+
+Rastrea tu pedido: https://shop.example.com/track/{{ order_id }}
+
+¡Gracias por tu compra!
