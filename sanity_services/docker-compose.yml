@@ -1,0 +1,47 @@
+services:
+  flask-sanity-api:
+    build:
+      context: ..
+      dockerfile: sanity_services/Dockerfile
+    container_name: flask-sanity-microservice
+    ports:
+      - "5001:5001"
+    env_file:
+      - .env
+    volumes:
+      - ./logs:/app/sanity_services/logs
+    environment:
+      - PYTHONUNBUFFERED=1
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:5001/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - sanity-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  sanity-studio:
+    image: node:20-alpine
+    container_name: sanity-studio
+    working_dir: /app
+    # Montamos el studio real del repositorio.
+    volumes:
+      - ../sanity:/app
+    # Si tu proyecto Sanity usa "npm run dev" para el studio:
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0 --port 3333"
+    ports:
+      - "3333:3333"
+    depends_on:
+      - flask-sanity-api
+    networks:
+      - sanity-network
+
+networks:
+  sanity-network:
+    driver: bridge
