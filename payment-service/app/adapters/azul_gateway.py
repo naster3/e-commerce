@@ -8,6 +8,7 @@ import requests
 import logging
 from typing import Dict, Any, Optional
 from datetime import datetime
+from requests.adapters import HTTPAdapter
 from ..config import settings
 from ..utils.retry import RetryPolicy, retry_with_backoff
 from .base_gateway import PaymentGateway, PaymentResult
@@ -47,6 +48,14 @@ class AzulGateway(PaymentGateway):
             max_delay_seconds=max(0.0, float(settings.HTTP_RETRY_MAX_DELAY_SECONDS)),
             jitter=True,
         )
+        self.session = requests.Session()
+        adapter = HTTPAdapter(
+            pool_connections=max(1, int(settings.HTTP_POOL_CONNECTIONS)),
+            pool_maxsize=max(1, int(settings.HTTP_POOL_MAXSIZE)),
+            max_retries=0,
+        )
+        self.session.mount("http://", adapter)
+        self.session.mount("https://", adapter)
         
         logger.info("Azul Gateway inicializado")
 
@@ -60,7 +69,7 @@ class AzulGateway(PaymentGateway):
 
     def _post_with_resilience(self, payload: Dict[str, Any]) -> requests.Response:
         def _call() -> requests.Response:
-            response = requests.post(
+            response = self.session.post(
                 self._require_api_url(),
                 json=payload,
                 headers={"Content-Type": "application/json"},

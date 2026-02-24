@@ -85,6 +85,8 @@ Backend en: http://localhost:5000
   - `JWT_ACTIVE_KID`
   - `JWT_SIGNING_KEYS_JSON` (mapa `kid -> signing key`)
   - `JWT_VERIFICATION_KEYS_JSON` (mapa `kid -> verify key`)
+- Runbook operativo de rotacion:
+  - `docs/security/SECRET_ROTATION_RUNBOOK.md`
 
 ## Politica de migraciones DB
 - Politica unificada: `docs/db/MIGRATION_POLICY.md`
@@ -171,6 +173,18 @@ Con servicios levantados:
 set MONOLITH_E2E=1
 pnpm run test:e2e:monolith
 ```
+
+## Contratos operativos (obligatorios en produccion)
+```bash
+pnpm run test:contracts
+pnpm run test:ops:docs
+```
+
+## Pruebas de carga y resiliencia
+- Guía operativa:
+  - `docs/performance/LOAD_TESTING.md`
+- Suite:
+  - `tests/load/test_monolith_load_resilience.py`
 
 ## Seeds rapidos
 Crea al menos 12 productos en Sanity con:

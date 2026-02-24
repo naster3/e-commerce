@@ -6,6 +6,7 @@ import logging
 from typing import Any, Dict, Optional
 
 import requests
+from requests.adapters import HTTPAdapter
 
 from ..config import settings
 from ..utils.retry import RetryPolicy, retry_with_backoff
@@ -29,6 +30,14 @@ class ExternalServices:
             max_delay_seconds=max(0.0, float(settings.HTTP_RETRY_MAX_DELAY_SECONDS)),
             jitter=True,
         )
+        self.session = requests.Session()
+        adapter = HTTPAdapter(
+            pool_connections=max(1, int(settings.HTTP_POOL_CONNECTIONS)),
+            pool_maxsize=max(1, int(settings.HTTP_POOL_MAXSIZE)),
+            max_retries=0,
+        )
+        self.session.mount("http://", adapter)
+        self.session.mount("https://", adapter)
         self.user_service_url = settings.USER_SERVICE_URL.rstrip("/")
         self.order_service_url = settings.ORDER_SERVICE_URL.rstrip("/")
         self.notification_service_url = settings.NOTIFICATION_SERVICE_URL.rstrip("/")
@@ -82,7 +91,7 @@ class ExternalServices:
         **kwargs: Any,
     ) -> requests.Response:
         def _do_request() -> requests.Response:
-            response = requests.request(method=method, url=url, timeout=self.timeout, **kwargs)
+            response = self.session.request(method=method, url=url, timeout=self.timeout, **kwargs)
             if response.status_code in RETRYABLE_STATUS_CODES:
                 raise requests.HTTPError(
                     f"Retryable upstream status {response.status_code} for {method} {url}",

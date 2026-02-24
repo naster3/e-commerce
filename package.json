@@ -13,6 +13,8 @@
     "typecheck:web": "pnpm --dir .\\web typecheck",
     "test:web": "pnpm --dir .\\web test",
     "quality:web": "pnpm --dir .\\web quality",
+    "test:contracts": ".\\.venv\\Scripts\\python.exe -m pytest tests/contracts -q",
+    "test:ops:docs": ".\\.venv\\Scripts\\python.exe -m pytest tests/contracts/test_security_runbook.py tests/contracts/test_performance_docs.py -q",
     "test:e2e:monolith": ".\\.venv\\Scripts\\python.exe -m pytest tests/e2e/test_monolith_modular_runtime.py -q"
   }
 }

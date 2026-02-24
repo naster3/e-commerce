@@ -46,8 +46,9 @@ def init_db():
                     "pool_size": db_config.pool_size,
                     "max_overflow": db_config.max_overflow,
                     "pool_pre_ping": True,
-                    "pool_recycle": 3600,
-                    "connect_args": {"connect_timeout": 10},
+                    "pool_recycle": db_config.pool_recycle,
+                    "pool_timeout": db_config.pool_timeout,
+                    "connect_args": {"connect_timeout": db_config.connect_timeout},
                 }
             )
 

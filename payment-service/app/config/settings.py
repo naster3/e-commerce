@@ -20,6 +20,9 @@ class DatabaseConfig:
     url: str
     pool_size: int = 10
     max_overflow: int = 20
+    pool_recycle: int = 3600
+    pool_timeout: int = 30
+    connect_timeout: int = 10
     echo: bool = False
 
 
@@ -85,10 +88,14 @@ class Settings:
         default_sqlite_url = f"sqlite:///{(service_root / 'payment_service_dev.db').as_posix()}"
         default_postgres_url = "postgresql+psycopg://user:password@localhost:5432/payment_service"
         default_url = default_postgres_url if self.ENVIRONMENT.lower() == "production" else default_sqlite_url
+        is_prod = self.ENVIRONMENT.lower() == "production"
         return DatabaseConfig(
             url=os.getenv("DATABASE_URL", default_url),
-            pool_size=int(os.getenv("DB_POOL_SIZE", "10")),
-            max_overflow=int(os.getenv("DB_MAX_OVERFLOW", "20")),
+            pool_size=int(os.getenv("DB_POOL_SIZE", "20" if is_prod else "10")),
+            max_overflow=int(os.getenv("DB_MAX_OVERFLOW", "40" if is_prod else "20")),
+            pool_recycle=int(os.getenv("DB_POOL_RECYCLE", "1800" if is_prod else "3600")),
+            pool_timeout=int(os.getenv("DB_POOL_TIMEOUT", "30")),
+            connect_timeout=int(os.getenv("DB_CONNECT_TIMEOUT", "5" if is_prod else "10")),
             echo=self.DEBUG,
         )
 
@@ -157,6 +164,8 @@ class Settings:
     HTTP_TIMEOUT: int = int(os.getenv("HTTP_TIMEOUT", "30"))
     HTTP_CONNECT_TIMEOUT: float = float(os.getenv("HTTP_CONNECT_TIMEOUT", str(HTTP_TIMEOUT)))
     HTTP_READ_TIMEOUT: float = float(os.getenv("HTTP_READ_TIMEOUT", str(HTTP_TIMEOUT)))
+    HTTP_POOL_CONNECTIONS: int = int(os.getenv("HTTP_POOL_CONNECTIONS", "20"))
+    HTTP_POOL_MAXSIZE: int = int(os.getenv("HTTP_POOL_MAXSIZE", "50"))
     HTTP_RETRY_ATTEMPTS: int = int(os.getenv("HTTP_RETRY_ATTEMPTS", "3"))
     HTTP_RETRY_BASE_DELAY_SECONDS: float = float(os.getenv("HTTP_RETRY_BASE_DELAY_SECONDS", "0.2"))
     HTTP_RETRY_MAX_DELAY_SECONDS: float = float(os.getenv("HTTP_RETRY_MAX_DELAY_SECONDS", "2.0"))

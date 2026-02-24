@@ -44,6 +44,8 @@ def auth_client(monkeypatch):
     app.register_blueprint(payments_routes.payment_bp)
 
     monkeypatch.setattr(auth_module._auth.config, "api_key", "test-key")
+    monkeypatch.setattr(auth_module._auth.config, "jwt_secret_key", "test-jwt-secret-key-with-min-32-bytes")
+    monkeypatch.setattr(auth_module._auth.config, "jwt_algorithm", "HS256")
     monkeypatch.setattr(auth_module._auth.config, "environment", "production")
     monkeypatch.setattr(payments_routes, "get_db", lambda: DummyDB())
     monkeypatch.setattr(payments_routes.settings, "ENFORCE_IDEMPOTENCY", True)
@@ -206,7 +208,7 @@ def test_notification_webhook_contract(monkeypatch):
     class DummyResponse:
         status_code = 202
 
-    def fake_request(method, url, json, headers, timeout):
+    def fake_request(_self, method, url, json, headers, timeout):
         captured["method"] = method
         captured["url"] = url
         captured["json"] = json
@@ -214,7 +216,7 @@ def test_notification_webhook_contract(monkeypatch):
         captured["timeout"] = timeout
         return DummyResponse()
 
-    monkeypatch.setattr("app.services.external_services.requests.request", fake_request)
+    monkeypatch.setattr(requests.Session, "request", fake_request)
 
     service = ExternalServices()
     ok = service.send_payment_notification(
@@ -254,13 +256,13 @@ def test_external_services_retries_on_transient_timeout(monkeypatch):
         def json():
             return {"active": True}
 
-    def fake_request(**kwargs):
+    def fake_request(_self, **kwargs):
         calls["count"] += 1
         if calls["count"] == 1:
             raise requests.Timeout("timeout")
         return DummyResponse()
 
-    monkeypatch.setattr("app.services.external_services.requests.request", fake_request)
+    monkeypatch.setattr(requests.Session, "request", fake_request)
 
     service = ExternalServices()
     assert service.validate_user("user-1", "TRACE-1") is True

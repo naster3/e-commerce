@@ -33,6 +33,11 @@ class Settings:
         'DB_URL',
         _POSTGRES_DEFAULT_URL if FLASK_ENV == 'production' else _SQLITE_DEV_URL
     )
+    DB_POOL_SIZE: int = int(os.getenv('DB_POOL_SIZE', '20' if FLASK_ENV == 'production' else '10'))
+    DB_MAX_OVERFLOW: int = int(os.getenv('DB_MAX_OVERFLOW', '40' if FLASK_ENV == 'production' else '20'))
+    DB_POOL_RECYCLE: int = int(os.getenv('DB_POOL_RECYCLE', '1800' if FLASK_ENV == 'production' else '3600'))
+    DB_POOL_TIMEOUT: int = int(os.getenv('DB_POOL_TIMEOUT', '30'))
+    DB_CONNECT_TIMEOUT: int = int(os.getenv('DB_CONNECT_TIMEOUT', '5' if FLASK_ENV == 'production' else '10'))
     
     # Redis
     REDIS_URL: str = os.getenv('REDIS_URL', 'redis://localhost:6379/0')
