@@ -2,10 +2,17 @@
 
 from __future__ import annotations
 
-import pytest
+import sys
+from pathlib import Path
 
-from app import create_app
-from routes import product_routes, product_search_routes, product_special_routes
+import pytest
+from fastapi.testclient import TestClient
+
+ROOT_DIR = Path(__file__).resolve().parents[2]
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+from sanity_services import fastapi as catalog_fastapi_app
 
 
 @pytest.fixture
@@ -24,46 +31,46 @@ def client(monkeypatch):
             "total": 1,
         }
 
-    monkeypatch.setattr(product_routes.product_service, "get_products", fake_get_products)
+    monkeypatch.setattr(catalog_fastapi_app.product_service, "get_products", fake_get_products)
     monkeypatch.setattr(
-        product_routes.product_service,
+        catalog_fastapi_app.product_service,
         "get_product_by_id",
         lambda _product_id: {"_id": "product-1", "name": "Runner Pro"},
     )
     monkeypatch.setattr(
-        product_search_routes.product_service,
+        catalog_fastapi_app.product_service,
         "search_products",
         lambda _term: [{"_id": "product-1", "name": "Runner Pro"}],
     )
     monkeypatch.setattr(
-        product_search_routes.product_service,
+        catalog_fastapi_app.product_service,
         "get_categories",
         lambda: ["Hombre", "Mujer"],
     )
     monkeypatch.setattr(
-        product_special_routes.product_service,
+        catalog_fastapi_app.product_service,
         "get_featured_products",
         lambda _limit: [{"_id": "product-1", "name": "Runner Pro"}],
     )
     monkeypatch.setattr(
-        product_special_routes.product_service,
+        catalog_fastapi_app.product_service,
         "get_products_on_sale",
         lambda _limit: [{"_id": "product-2", "name": "Trail Max"}],
     )
     monkeypatch.setattr(
-        product_special_routes.product_service,
+        catalog_fastapi_app.product_service,
         "get_related_products",
         lambda _product_id, _limit: [{"_id": "product-3", "name": "Daily Slip"}],
     )
     monkeypatch.setattr(
-        product_special_routes.product_service,
+        catalog_fastapi_app.product_service,
         "get_product_stats",
         lambda: {"total_products": 3},
     )
 
-    app = create_app()
-    app.config["TESTING"] = True
-    return app.test_client()
+    app = catalog_fastapi_app.create_app()
+    with TestClient(app) as test_client:
+        yield test_client
 
 
 def test_root_and_health_ok(client):
@@ -76,7 +83,7 @@ def test_root_and_health_ok(client):
 
 def test_products_smoke_ok(client):
     response = client.get("/api/products/")
-    body = response.get_json()
+    body = response.json()
 
     assert response.status_code == 200
     assert body["success"] is True
@@ -86,7 +93,7 @@ def test_products_smoke_ok(client):
 
 def test_search_short_term_rejected(client):
     response = client.get("/api/products/search?q=a")
-    body = response.get_json()
+    body = response.json()
 
     assert response.status_code == 400
     assert body["success"] is False
@@ -95,7 +102,7 @@ def test_search_short_term_rejected(client):
 
 def test_negative_limit_rejected(client):
     response = client.get("/api/products/?limit=-1")
-    body = response.get_json()
+    body = response.json()
 
     assert response.status_code == 400
     assert body["success"] is False
@@ -106,13 +113,12 @@ def test_internal_error_not_leaked(client, monkeypatch):
     def explode(_filters):
         raise RuntimeError("db password leaked")
 
-    monkeypatch.setattr(product_routes.product_service, "get_products", explode)
+    monkeypatch.setattr(catalog_fastapi_app.product_service, "get_products", explode)
 
     response = client.get("/api/products/")
-    body = response.get_json()
+    body = response.json()
     text = str(body).lower()
 
     assert response.status_code == 500
     assert body["success"] is False
     assert "db password leaked" not in text
-

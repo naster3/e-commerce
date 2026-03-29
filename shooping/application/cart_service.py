@@ -6,7 +6,7 @@ from decimal import Decimal
 from typing import Optional
 from uuid import UUID
 
-from domain import (
+from ..domain import (
     Cart,
     CartItem,
     CartStatus,
@@ -15,10 +15,10 @@ from domain import (
     CartNotFoundException,
     CartItemNotFoundException,
 )
-from domain.events import CartCreated, CartUpdated, CartCheckedOut
-from infrastructure import UnitOfWork
-from infrastructure.cache import cache_client
-from infrastructure.message_bus import message_bus
+from ..domain.events import CartCheckedOut, CartCreated, CartUpdated
+from ..infrastructure import UnitOfWork
+from ..infrastructure.cache import cache_client
+from ..infrastructure.message_bus import message_bus
 
 
 class CartService:

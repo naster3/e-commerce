@@ -1,98 +1,81 @@
 # login_jwt
 
-Authentication microservice built with Flask, JWT, SQLAlchemy, and Marshmallow.
+Servicio de autenticacion del monorepo e-commerce. Expone una API FastAPI para registro, login, refresh, logout, perfil y cambio de contrasena.
 
-This service currently exposes authentication APIs only. Task CRUD endpoints are not part of this module.
+## Estado actual
 
-## Features
+- Runtime principal: FastAPI
+- Puerto standalone por defecto: `5000`
+- Persistencia local por defecto: SQLite dentro de `login_jwt/`
+- Integracion en el gateway: `/auth`
 
-- User registration and login
-- Access and refresh JWT tokens
-- Refresh token persistence in database
-- Token revocation with blocklist (`revoked_tokens`)
-- Account lock after repeated failed login attempts
-- Password change with session invalidation
-- Global API error handlers
-
-## Project Layout
+## Estructura
 
 ```text
 login_jwt/
-  app.py                        # Flask app factory entrypoint
-  core/
-    config.py                   # Environment and settings
-    extensions.py               # Flask extensions + JWT callbacks
-  domain/
-    entities.py                 # SQLAlchemy models
-    schemas.py                  # Marshmallow schemas
-    models.py                   # compatibility re-export
-  routes/
-    auth/
-      __init__.py               # auth blueprint
-      common.py                 # shared helpers/schemas
-      register_login.py         # register/login endpoints
-      token.py                  # refresh/logout endpoints
-      profile.py                # me/change-password endpoints
-  utils/
-    decorators.py
-    error_handlers.py
-    helpers.py
-
-  # Backward-compatible wrappers for legacy imports
-  config.py
-  extensions.py
-  models.py
+├── app.py
+├── fastapi_app.py
+├── fastapi/
+├── core/
+├── domain/
+├── docs/
+├── postman/
+├── tests/
+├── docker-compose.yml
+├── Dockerfile
+├── init-db.sql
+└── README.md
 ```
 
 ## Endpoints
 
 - `POST /auth/register`
 - `POST /auth/login`
-- `POST /auth/refresh` (requires refresh token in `Authorization: Bearer ...`)
-- `POST /auth/logout` (requires access token; optional `refresh_token` in body to revoke it)
-- `GET /auth/me` (requires access token)
-- `POST /auth/change-password` (requires access token)
+- `POST /auth/refresh`
+- `POST /auth/logout`
+- `GET /auth/me`
+- `POST /auth/change-password`
 - `GET /health`
 
-## Token Revocation Behavior
+## Ejecucion local
 
-- Access tokens:
-  - On `POST /auth/logout`, current access token JTI is inserted into `revoked_tokens`.
-  - On `POST /auth/change-password`, current access token is also revoked.
-- Refresh tokens:
-  - Created on login and persisted in `refresh_tokens` with JTI and expiration.
-  - `POST /auth/refresh` validates that refresh token exists in DB and is not revoked/expired.
-  - On password change, all active refresh tokens for the user are revoked.
-  - Optional refresh token revocation can be done during logout by sending it in request body.
-
-JWT callbacks in `extensions.py` enforce blocklist checks for protected routes.
-
-## Local Run
-
-From repo root (shared monorepo environment):
-
-```bash
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-```
-
-Run service:
+Este servicio usa el entorno compartido del repo en `/.venv` y el `requirements.txt` raiz.
 
 ```bash
 cd login_jwt
-python app.py
+..\.venv\Scripts\python.exe app.py
 ```
 
-Service default URL: `http://localhost:5000`
+Servicio disponible en [http://127.0.0.1:5000](http://127.0.0.1:5000).
 
-## Environment
+Variables minimas:
 
-Copy `login_jwt/.env.example` to `login_jwt/.env` and configure at least:
+```dotenv
+APP_ENV=development
+APP_HOST=127.0.0.1
+APP_PORT=5000
+SECRET_KEY=dev-secret-key-change-me
+JWT_SECRET_KEY=dev-jwt-secret-change-me
+DATABASE_URL=sqlite:///login_jwt/todo_dev.db
+```
 
-- `FLASK_ENV`
-- `SECRET_KEY`
-- `JWT_SECRET_KEY`
-- `DATABASE_URL`
+## Docker standalone
 
-Never keep example secrets in production.
+El compose del servicio levanta la API y PostgreSQL:
+
+```bash
+cd login_jwt
+docker compose up --build -d
+```
+
+## Tests
+
+```bash
+.\.venv\Scripts\python.exe -m pytest login_jwt\tests tests\unit\test_fastapi_auth_app.py -q
+```
+
+## Notas
+
+- `app.py` es el entrypoint principal del servicio.
+- `fastapi_app.py` se mantiene como alias de compatibilidad.
+- `docs/MIGRATION_GUIDE.md` ya no es una guia activa de migracion; solo conserva contexto historico.

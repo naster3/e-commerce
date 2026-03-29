@@ -10,8 +10,8 @@ from uuid import UUID, uuid4
 
 from sqlalchemy.orm import Session
 
-from domain import Cart, CartItem, CartStatus, Money, SKU
-from domain.exceptions import CartItemNotFoundException, CartNotFoundException
+from ..domain import Cart, CartItem, CartStatus, Money, SKU
+from ..domain.exceptions import CartItemNotFoundException, CartNotFoundException
 from .models import CartItemModel, CartModel
 
 

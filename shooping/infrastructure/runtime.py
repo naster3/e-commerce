@@ -6,7 +6,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 
-from infrastructure.message_bus import message_bus
+from .message_bus import message_bus
 
 
 @dataclass

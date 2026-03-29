@@ -26,7 +26,7 @@
       "gridPos": { "h": 8, "w": 8, "x": 8, "y": 0 },
       "targets": [
         {
-          "expr": "sum(rate(flask_http_request_total{job=\"cart-service\",status=~\"5..\"}[5m])) / clamp_min(sum(rate(flask_http_request_total{job=\"cart-service\"}[5m])), 1)",
+          "expr": "sum(rate(http_requests_total{job=\"cart-service\",status=~\"5..\"}[5m])) / clamp_min(sum(rate(http_requests_total{job=\"cart-service\"}[5m])), 1)",
           "refId": "A"
         }
       ]
@@ -37,7 +37,7 @@
       "gridPos": { "h": 8, "w": 8, "x": 16, "y": 0 },
       "targets": [
         {
-          "expr": "histogram_quantile(0.95, sum(rate(flask_http_request_duration_seconds_bucket{job=\"cart-service\"}[5m])) by (le))",
+          "expr": "histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{job=\"cart-service\"}[5m])) by (le))",
           "refId": "A"
         }
       ]

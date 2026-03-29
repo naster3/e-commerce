@@ -31,6 +31,7 @@ yarn-error.log*
 
 # python artifacts
 **/__pycache__/
+**/.pytest_cache/
 *.pyc
 *.pyo
 *.pyd
@@ -38,6 +39,10 @@ yarn-error.log*
 .coverage
 coverage.xml
 htmlcov/
+**/htmlcov/
+**/newman-reports/
+pytest-cache-files-*/
+**/pytest-cache-files-*/
 
 # editor
 .vscode/
@@ -58,6 +63,7 @@ htmlcov/
 /sanity_services/.env
 /shooping/backend/.env
 /.runtime
+/.cache
 /postgres_credenciales.txt
 
 # vercel

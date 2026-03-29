@@ -1,4 +1,4 @@
-"""Order service auth utilities backed by shared monolith auth module."""
+"""Order service auth utilities backed by shared auth core."""
 
 from __future__ import annotations
 
@@ -13,11 +13,13 @@ ROOT_DIR = Path(__file__).resolve().parents[2]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from shared.security import AuthConfig, SharedAuth
+from shared.security.core import AuthConfig, SharedAuth
 
 
 _config = get_config()
-_auth_config = AuthConfig.from_env(environment=os.getenv("FLASK_ENV", "development"))
+_auth_config = AuthConfig.from_env(
+    environment=os.getenv("APP_ENV", os.getenv("ENVIRONMENT", "development"))
+)
 if not _auth_config.jwt_secret_key:
     _auth_config.jwt_secret_key = _config.JWT_SECRET
 if not _auth_config.api_key:
@@ -29,20 +31,6 @@ _auth = SharedAuth(
     _auth_config,
     logger_name=__name__,
 )
-
-
-def require_auth(f):
-    """Decorator that requires valid JWT authentication."""
-    return _auth.require_auth(
-        pass_user_in_kwargs=False,
-        allow_api_key=False,
-        unauthorized_message="Autenticacion requerida",
-    )(f)
-
-
-def require_roles(*roles):
-    """Decorator that requires at least one role in JWT payload."""
-    return _auth.require_roles(*roles)
 
 
 def generate_jwt(

@@ -1,5 +1,4 @@
-import axios from 'axios';
-import { AUTH_BASE_URL } from '../config';
+import apiClient from '../apiClient';
 import { setAuthSession } from '../authStorage';
 
 export type AuthUser = Record<string, unknown>;
@@ -25,7 +24,7 @@ export type LoginResponse = {
 
 const authService = {
   async login(payload: LoginPayload): Promise<LoginResponse> {
-    const response = await axios.post<LoginResponse>(`${AUTH_BASE_URL}/login`, payload);
+    const response = await apiClient.post<LoginResponse>('/auth/login', payload);
     setAuthSession({
       accessToken: response.data.access_token,
       refreshToken: response.data.refresh_token,
@@ -35,7 +34,7 @@ const authService = {
   },
 
   async register(payload: RegisterPayload): Promise<unknown> {
-    const response = await axios.post(`${AUTH_BASE_URL}/register`, payload);
+    const response = await apiClient.post('/auth/register', payload);
     return response.data;
   },
 };

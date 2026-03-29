@@ -6,10 +6,10 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS "pg_trgm";
 
 -- Crear índices para búsquedas rápidas (se crearán después de que SQLAlchemy cree las tablas)
--- Las tablas son creadas por SQLAlchemy/Flask, este archivo es opcional
+-- Las tablas son creadas por SQLAlchemy/FastAPI, este archivo es opcional
 
 -- Comentario: Las tablas 'users' y 'refresh_tokens' serán creadas automáticamente
--- por Flask-SQLAlchemy cuando la aplicación inicie
+-- por SQLAlchemy cuando la aplicación inicie
 
 -- Puedes agregar datos iniciales aquí si lo necesitas
 -- Por ejemplo, un usuario administrador:

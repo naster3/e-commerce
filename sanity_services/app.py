@@ -1,76 +1,61 @@
-"""Main Flask app for Sanity products API."""
+"""Compatibility entrypoint for the native FastAPI catalog service."""
 
+from __future__ import annotations
+
+import importlib.util
 import sys
 from pathlib import Path
 
-from flask import Flask, jsonify
-from flask_cors import CORS
-from prometheus_flask_exporter import PrometheusMetrics
-
-from api.routes.products import register_product_routes
-from core.config import Config
-from core.error_handlers import register_error_handlers
-
 ROOT_DIR = Path(__file__).resolve().parents[1]
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
+SERVICE_ROOT = Path(__file__).resolve().parent
 
-from shared.http import register_trace_middleware
+def _prioritize_path(path: Path) -> None:
+    path_str = str(path)
+    if path_str in sys.path:
+        sys.path.remove(path_str)
+    sys.path.insert(0, path_str)
+
+
+_prioritize_path(ROOT_DIR)
+_prioritize_path(SERVICE_ROOT)
+
+
+def _load_fastapi_module():
+    module_name = "sanity_catalog_fastapi_app_module"
+    existing = sys.modules.get(module_name)
+    if existing is not None:
+        return existing
+
+    spec = importlib.util.spec_from_file_location(module_name, SERVICE_ROOT / "fastapi" / "app.py")
+    if spec is None or spec.loader is None:
+        raise RuntimeError("Cannot load catalog FastAPI app module")
+
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[module_name] = module
+    spec.loader.exec_module(module)
+    return module
 
 
 def create_app():
-    """Create and configure Flask app."""
-    app = Flask(__name__)
-    app.config.from_object(Config)
-    PrometheusMetrics(app).info("app_info", "Catalog Service", version="1.0.0")
+    module = _load_fastapi_module()
+    return module.create_app()
 
-    try:
-        Config.validate()
-    except ValueError as exc:
-        print(f"Config error: {exc}")
-        print("Set required environment variables in .env")
-        raise SystemExit(1) from exc
 
-    register_trace_middleware(app, "catalog-service")
-    CORS(app, origins=Config.CORS_ORIGINS)
-
-    register_error_handlers(app)
-    register_product_routes(app)
-
-    @app.route("/")
-    def index():
-        return jsonify(
-            {
-                "service": "Sanity Products API",
-                "version": "1.0.0",
-                "status": "running",
-                "endpoints": {
-                    "products": "/api/products",
-                    "search": "/api/products/search",
-                    "categories": "/api/products/categories",
-                    "featured": "/api/products/featured",
-                    "on_sale": "/api/products/on-sale",
-                    "stats": "/api/products/stats",
-                },
-            }
-        )
-
-    @app.route("/health")
-    def health():
-        return jsonify({"status": "healthy", "service": "sanity-products-api"})
-
-    return app
+app = create_app()
 
 
 if __name__ == "__main__":
-    app = create_app()
+    import uvicorn
+
+    module = _load_fastapi_module()
+    config = module.Config
     print("=" * 50)
     print("Sanity Products API")
     print("=" * 50)
-    print(f"Host: {Config.HOST}")
-    print(f"Port: {Config.PORT}")
-    print(f"Debug: {Config.DEBUG}")
-    print(f"Sanity Project: {Config.SANITY_PROJECT_ID}")
-    print(f"Dataset: {Config.SANITY_DATASET}")
+    print(f"Host: {config.HOST}")
+    print(f"Port: {config.PORT}")
+    print(f"Debug: {config.DEBUG}")
+    print(f"Sanity Project: {config.SANITY_PROJECT_ID}")
+    print(f"Dataset: {config.SANITY_DATASET}")
     print("=" * 50)
-    app.run(host=Config.HOST, port=Config.PORT, debug=Config.DEBUG)
+    uvicorn.run(app, host=config.HOST, port=config.PORT, reload=config.DEBUG)

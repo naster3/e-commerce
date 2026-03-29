@@ -3,8 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { ArrowRight, CreditCard, RotateCcw, ShieldCheck, Truck } from 'lucide-react';
 import ProductCard from '../components/ProductCard';
-import { sanityClient } from '../lib/sanity.client';
-import { getProductsQuery } from '../lib/sanity.queries';
+import productService from '../shared/services/productService';
 
 type ProductItem = {
   _id: string;
@@ -43,7 +42,7 @@ const Home = () => {
   const loadProducts = useCallback(async () => {
     try {
       setStatus('loading');
-      const data = await sanityClient.fetch(getProductsQuery);
+      const data = await productService.getProducts({ limit: 100 });
       setProducts(Array.isArray(data) ? (data as ProductItem[]) : []);
       setStatus('ready');
     } catch (error) {

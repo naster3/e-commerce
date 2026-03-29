@@ -1,207 +1,169 @@
-# Naster Shoes Store (React + Vite + Tailwind + Sanity)
+# E-commerce Monorepo
 
-E-commerce basico de zapatos con catalogo, detalle, carrito y checkout. El frontend consume productos desde Sanity (GROQ) y el carrito persiste en localStorage.
+Monorepo de e-commerce con frontend React + Vite, Sanity Studio y gateway FastAPI/ASGI que monta los servicios de auth, catalogo, carrito, ordenes, notificaciones y pagos.
 
 ## Stack
-- React + Vite
-- TailwindCSS
-- react-router-dom
-- Sanity CMS (Studio en /sanity)
-- Monolith backend Flask (auth + catalog + cart + orders + notifications + payments) en `/monolith`
 
-## Features
-- Catalogo con busqueda por nombre/marca, filtros y orden.
-- Detalle de producto por slug.
-- Carrito con cantidades, eliminar y persistencia.
-- Checkout con resumen y link opcional a WhatsApp.
-- Admin CRUD de productos en Sanity Studio.
-- Frontend unificado: modulo commerce en `web/src/features/commerce` y accesible en `/commerce`.
+- `web/`: React + Vite + Tailwind
+- `sanity/`: Sanity Studio
+- `monolith_fastapi/`: gateway FastAPI/ASGI principal
+- Servicios backend:
+  - `login_jwt/`
+  - `sanity_services/`
+  - `shooping/`
+  - `order-service/`
+  - `notification-service/`
+  - `payment-service/`
+- `shared/`: utilidades comunes
+- `requirements.txt`: dependencias Python unificadas
+- `/.venv`: entorno Python compartido
 
-## Como correr el frontend
-```bash
-cd web
-pnpm install
-cp .env.example .env
-pnpm dev
-```
-Frontend en: http://localhost:5173
+## Desarrollo rapido
 
-## Levantar todo con un comando (frontend + sanity + monolith)
+### Levantar frontend + Sanity + gateway
+
 ```bash
 pnpm run dev:all
 ```
 
+URLs esperadas:
+
+- Frontend: [http://localhost:5173](http://localhost:5173)
+- Sanity Studio: [http://localhost:3333](http://localhost:3333)
+- Gateway FastAPI: [http://localhost:5000](http://localhost:5000)
+
 Para reiniciar:
+
 ```bash
 pnpm run dev:all:restart
 ```
 
-Para detener todo:
+Para detener:
+
 ```bash
 pnpm run dev:all:stop
 ```
 
-### Variables de entorno (frontend)
+### Levantar solo el gateway FastAPI
+
+```bash
+.\.venv\Scripts\python.exe monolith_fastapi\run.py
 ```
+
+### Frontend por separado
+
+```bash
+pnpm --dir .\web dev
+```
+
+### Sanity por separado
+
+```bash
+pnpm --dir .\sanity dev
+```
+
+## Variables de entorno importantes
+
+### Frontend
+
+```dotenv
 VITE_MONOLITH_URL=http://127.0.0.1:5000
 VITE_SANITY_PROJECT_ID=your_project_id
 VITE_SANITY_DATASET=production
 VITE_SANITY_API_VERSION=2024-01-01
 VITE_SANITY_TOKEN=
 ```
-En produccion `VITE_MONOLITH_URL` es obligatorio.
-`VITE_SANITY_TOKEN` es opcional (solo para previews o datasets privados).
 
-## Como correr Sanity Studio
+### Gateway / servicios
+
+```dotenv
+APP_ENV=development
+JWT_SECRET_KEY=dev-monolith-jwt-secret-change-this
+JWT_SECRET=dev-monolith-jwt-secret-change-this
+SECRET_KEY=dev-monolith-secret-change-this
+JWT_ALGORITHM=HS256
+NOTIFICATION_WEBHOOK_API_KEY=dev-monolith-webhook-key
+ALLOWED_WEBHOOK_KEYS=payments:dev-monolith-webhook-key
+```
+
+## Docker local
+
 ```bash
-cd sanity
-npm install
-cp .env.example .env
-npm run dev
+docker compose -f docker/compose/local-prod.yml up --build -d
 ```
-Studio en: http://localhost:3333
 
-## Como correr backend monolitico
+Abrir:
+
+- Storefront: [http://localhost:8080](http://localhost:8080)
+- Gateway: [http://localhost:5000](http://localhost:5000)
+- Health: [http://localhost:5000/health](http://localhost:5000/health)
+
+Parar:
+
 ```bash
-python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
-copy monolith\.env.example monolith\.env
-python monolith\run.py
-```
-Backend en: http://localhost:5000
-
-## Secretos y rotacion de claves
-- Carga centralizada desde `shared/security/secrets.py`.
-- Orden de resolucion:
-  - `<SECRET>_FILE` (Docker/K8s secrets)
-  - variable de entorno `<SECRET>`
-  - Vault KV v2 (si `SECRETS_PROVIDER=vault`)
-- Variables globales:
-  - `SECRETS_PROVIDER=env|vault`
-  - `SECRETS_STRICT=true|false` (por defecto `true` en produccion)
-  - `VAULT_ADDR`, `VAULT_TOKEN`, `VAULT_MOUNT`, `VAULT_NAMESPACE`, `VAULT_PREFIX`
-- Rotacion JWT (`SharedAuth`):
-  - `JWT_ACTIVE_KID`
-  - `JWT_SIGNING_KEYS_JSON` (mapa `kid -> signing key`)
-  - `JWT_VERIFICATION_KEYS_JSON` (mapa `kid -> verify key`)
-- Runbook operativo de rotacion:
-  - `docs/security/SECRET_ROTATION_RUNBOOK.md`
-
-## Runbooks operativos
-- Secretos/JWT:
-  - `docs/security/SECRET_ROTATION_RUNBOOK.md`
-- Incidentes generales (pago/cola/DB):
-  - `docs/operations/INCIDENT_RESPONSE_RUNBOOK.md`
-
-## Politica de migraciones DB
-- Politica unificada: `docs/db/MIGRATION_POLICY.md`
-- Baseline de produccion: `docs/db/BASELINE_PRODUCTION.md`
-- Estrategia de rollback: `docs/db/ROLLBACK_STRATEGY.md`
-- Manifest por servicio: `docs/db/migration_manifest.json`
-
-Regla operativa:
-- En produccion, no usar `create_all()` automatico.
-- Aplicar migraciones versionadas por servicio y rollback definido.
-
-## Entorno Python unificado (todos los modulos)
-- Un solo virtualenv: `/.venv`
-- Un solo archivo de dependencias: `/requirements.txt`
-- Los `requirements.txt` de cada modulo solo referencian al archivo raiz.
-
-Rutas base del monolito:
-- `/auth` (login_jwt)
-- `/catalog` (sanity_services)
-- `/cart` (shooping)
-- `/orders` (order-service)
-- `/notifications` (notification-service)
-- `/payments` (payment-service)
-
-### Variables de entorno (studio)
-```
-SANITY_STUDIO_PROJECT_ID=your_project_id
-SANITY_STUDIO_DATASET=production
-SANITY_STUDIO_API_VERSION=2024-01-01
-SANITY_SEED_TOKEN=
+docker compose -f docker/compose/local-prod.yml down
 ```
 
-## Seed rapido (12 productos demo)
-Requiere un token con permisos de escritura en el dataset.
+## Rutas base del gateway
+
+- `/auth`
+- `/catalog`
+- `/cart`
+- `/orders`
+- `/notifications`
+- `/payments`
+
+## Calidad y validacion
+
+### Contratos backend
+
 ```bash
-cd sanity
-npm run seed
+pnpm run test:contracts
 ```
 
-## CORS y dataset publico
-En Sanity (manage.sanity.io):
-- Habilita CORS para `http://localhost:5173`.
-- Deja el dataset publico para lectura o configura un token privado si necesitas previews.
+### Documentacion operativa
 
-## Estructura (layout real actual)
-Top-level del repo:
-- `web/` frontend React + Vite
-- `sanity/` Sanity Studio CMS
-- `monolith/` gateway Flask que monta los servicios
-- `login_jwt/` servicio auth
-- `sanity_services/` servicio catalogo/productos
-- `shooping/` servicio carrito
-- `order-service/` servicio ordenes
-- `notification-service/` servicio notificaciones
-- `payment-service/` servicio pagos
-- `shared/` utilidades compartidas entre servicios
-- `requirements.txt` dependencias Python unificadas
-- `run-all.ps1` / `stop-all.ps1` scripts de arranque/parada
+```bash
+pnpm run test:ops:docs
+```
 
-Frontend (`web/`):
-- `web/src/app/` shell de app y router (`/` y `/commerce/*`)
-- `web/src/pages/` flujo storefront clasico
-- `web/src/features/commerce/` modulo commerce integrado
-- `web/src/components/`, `web/src/legacy/`, `web/src/lib/`, `web/src/shared/`
-- `web/public/` assets publicos
+### E2E del frontend
 
-Backend monolitico modular:
-- el gateway corre desde `monolith/run.py`
-- monta servicios en:
-  - `/auth` -> `login_jwt`
-  - `/catalog` -> `sanity_services`
-  - `/cart` -> `shooping`
-  - `/orders` -> `order-service`
-  - `/notifications` -> `notification-service`
-  - `/payments` -> `payment-service`
+```bash
+pnpm run test:web:e2e
+```
 
-## Deploy
-- Frontend: Vercel o Netlify
-- Sanity Studio: Sanity Hosted (sanity deploy)
+### E2E del monolito
 
-## E2E runtime del monolito
-Con servicios levantados:
 ```bash
 set MONOLITH_E2E=1
 pnpm run test:e2e:monolith
 ```
 
-## Contratos operativos (obligatorios en produccion)
-```bash
-pnpm run test:contracts
-pnpm run test:ops:docs
+## Runbooks y operacion
+
+- Secretos y JWT: `docs/security/SECRET_ROTATION_RUNBOOK.md`
+- Incidentes: `docs/operations/INCIDENT_RESPONSE_RUNBOOK.md`
+- Politica de migraciones: `docs/db/MIGRATION_POLICY.md`
+- SLOs y Prometheus: `docs/observability/SLOS.md`
+- Load testing: `docs/performance/LOAD_TESTING.md`
+
+## Layout actual
+
+```text
+web/
+sanity/
+monolith_fastapi/
+monolith/
+login_jwt/
+sanity_services/
+shooping/
+order-service/
+notification-service/
+payment-service/
+shared/
+scripts/
+docker/
+docs/
+tests/
 ```
-
-## Pruebas de carga y resiliencia
-- Guía operativa:
-  - `docs/performance/LOAD_TESTING.md`
-- Suite:
-  - `tests/load/test_monolith_load_resilience.py`
-
-## Observabilidad operativa (SLOs, alertas, dashboards)
-- SLOs por servicio y consultas PromQL:
-  - `docs/observability/SLOS.md`
-- Configuración Prometheus:
-  - `infra/observability/prometheus/prometheus.monolith.yml`
-- Reglas de alertas:
-  - `infra/observability/prometheus/alerts/monolith-slo-alerts.yml`
-- Dashboards Grafana por servicio:
-  - `infra/observability/grafana/dashboards/*.json`
-
-## Seeds rapidos
-Crea al menos 12 productos en Sanity con:
-- name, slug, brand, category, price, description, sizes, colors, images, stock, isFeatured, createdAt

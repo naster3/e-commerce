@@ -12,6 +12,15 @@ if str(ROOT_DIR) not in sys.path:
 
 from shared.security.secrets import get_secret, get_secret_strict
 
+DEFAULT_CORS_ORIGINS = ",".join(
+    [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:4173",
+        "http://127.0.0.1:4173",
+    ]
+)
+
 
 @dataclass
 class DatabaseConfig:
@@ -80,7 +89,7 @@ class Settings:
         "true" if _IS_DEVELOPMENT else "false",
     ).lower() == "true"
 
-    CORS_ORIGINS: list[str] = os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")
+    CORS_ORIGINS: list[str] = os.getenv("CORS_ORIGINS", DEFAULT_CORS_ORIGINS).split(",")
 
     @property
     def database(self) -> DatabaseConfig:

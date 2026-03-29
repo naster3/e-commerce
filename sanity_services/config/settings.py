@@ -16,17 +16,26 @@ from shared.security.secrets import get_secret, get_secret_strict
 load_dotenv(SERVICE_ROOT / ".env")
 load_dotenv()
 
+DEFAULT_CORS_ORIGINS = ",".join(
+    [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:4173",
+        "http://127.0.0.1:4173",
+    ]
+)
+
 
 class Config:
-    # Flask
+    # Runtime
     SECRET_KEY = get_secret_strict(
         "SECRET_KEY",
         default_dev="dev-secret-key-change-in-production",
-        environment=os.getenv("FLASK_ENV", "development"),
+        environment=os.getenv("APP_ENV", os.getenv("ENVIRONMENT", "development")),
     )
-    DEBUG = os.getenv("DEBUG", "False").lower() == "true"
-    HOST = os.getenv("HOST", "0.0.0.0")
-    PORT = int(os.getenv("PORT", 5001))
+    DEBUG = os.getenv("APP_DEBUG", os.getenv("DEBUG", "False")).lower() == "true"
+    HOST = os.getenv("APP_HOST", os.getenv("HOST", "0.0.0.0"))
+    PORT = int(os.getenv("APP_PORT", os.getenv("PORT", 5001)))
 
     # Sanity
     SANITY_PROJECT_ID = os.getenv("SANITY_PROJECT_ID")
@@ -38,7 +47,7 @@ class Config:
     # CORS
     CORS_ORIGINS = [
         item.strip()
-        for item in os.getenv("CORS_ORIGINS", "http://localhost:3000").split(",")
+        for item in os.getenv("CORS_ORIGINS", DEFAULT_CORS_ORIGINS).split(",")
         if item.strip()
     ]
 

@@ -13,16 +13,18 @@ SERVICE_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SQLITE_URL = f"sqlite:///{(SERVICE_ROOT / 'orders_dev.db').as_posix()}"
 DEFAULT_POSTGRES_URL = "postgresql+psycopg://postgres:postgres@localhost:5432/orders_db"
 
+APP_ENV = os.getenv("APP_ENV", os.getenv("ENVIRONMENT", "development"))
+
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
-    DEFAULT_POSTGRES_URL if os.getenv("FLASK_ENV", "development") == "production" else DEFAULT_SQLITE_URL,
+    DEFAULT_POSTGRES_URL if APP_ENV == "production" else DEFAULT_SQLITE_URL,
 )
 
 engine_kwargs = {}
 if DATABASE_URL.startswith("sqlite"):
     engine_kwargs["connect_args"] = {"check_same_thread": False}
 else:
-    is_prod = os.getenv("FLASK_ENV", "development") == "production"
+    is_prod = APP_ENV == "production"
     engine_kwargs.update(
         {
             "pool_pre_ping": True,

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 
 def _json(response) -> dict:
-    data = response.get_json()
+    data = response.json() if hasattr(response, "json") else response.get_json()
     assert isinstance(data, dict)
     return data
 

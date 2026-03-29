@@ -1,9 +1,9 @@
 services:
-  flask-sanity-api:
+  catalog-api:
     build:
       context: ..
       dockerfile: sanity_services/Dockerfile
-    container_name: flask-sanity-microservice
+    container_name: catalog-fastapi-service
     ports:
       - "5001:5001"
     env_file:
@@ -38,7 +38,7 @@ services:
     ports:
       - "3333:3333"
     depends_on:
-      - flask-sanity-api
+      - catalog-api
     networks:
       - sanity-network
 

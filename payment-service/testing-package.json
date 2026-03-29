@@ -4,16 +4,16 @@
   "description": "Testing suite para Payment Service usando Newman (Postman CLI)",
   "scripts": {
     "install-newman": "npm install -g newman newman-reporter-htmlextra",
-    "test": "newman run Payment_Service_Collection.postman_collection.json -e Payment_Service_Development.postman_environment.json --reporters cli,htmlextra --reporter-htmlextra-export newman-reports/test-report.html",
-    "test:full": "newman run Payment_Service_Collection.postman_collection.json -e Payment_Service_Development.postman_environment.json --reporters cli,htmlextra,json --reporter-htmlextra-export newman-reports/full-report.html --reporter-json-export newman-reports/full-report.json --delay-request 100",
-    "test:health": "newman run Payment_Service_Collection.postman_collection.json -e Payment_Service_Development.postman_environment.json --folder \"Health & Monitoring\" --reporters cli",
-    "test:stripe": "newman run Payment_Service_Collection.postman_collection.json -e Payment_Service_Development.postman_environment.json --folder \"Payments - Stripe\" --reporters cli,htmlextra --reporter-htmlextra-export newman-reports/stripe-report.html",
-    "test:azul": "newman run Payment_Service_Collection.postman_collection.json -e Payment_Service_Development.postman_environment.json --folder \"Payments - Azul\" --reporters cli,htmlextra --reporter-htmlextra-export newman-reports/azul-report.html",
-    "test:errors": "newman run Payment_Service_Collection.postman_collection.json -e Payment_Service_Development.postman_environment.json --folder \"Error Scenarios\" --reporters cli",
-    "test:performance": "newman run Payment_Service_Collection.postman_collection.json -e Payment_Service_Development.postman_environment.json --folder \"Performance Tests\" --reporters cli",
-    "test:production": "newman run Payment_Service_Collection.postman_collection.json -e Payment_Service_Production.postman_environment.json --reporters cli,htmlextra --reporter-htmlextra-export newman-reports/production-report.html",
-    "test:watch": "nodemon --exec npm test --watch Payment_Service_Collection.postman_collection.json",
-    "clean": "rm -rf newman-reports && mkdir newman-reports"
+    "test": "newman run postman/Payment_Service_Collection.postman_collection.json -e postman/Payment_Service_Development.postman_environment.json --reporters cli,htmlextra --reporter-htmlextra-export postman/newman-reports/test-report.html",
+    "test:full": "newman run postman/Payment_Service_Collection.postman_collection.json -e postman/Payment_Service_Development.postman_environment.json --reporters cli,htmlextra,json --reporter-htmlextra-export postman/newman-reports/full-report.html --reporter-json-export postman/newman-reports/full-report.json --delay-request 100",
+    "test:health": "newman run postman/Payment_Service_Collection.postman_collection.json -e postman/Payment_Service_Development.postman_environment.json --folder \"Health & Monitoring\" --reporters cli",
+    "test:stripe": "newman run postman/Payment_Service_Collection.postman_collection.json -e postman/Payment_Service_Development.postman_environment.json --folder \"Payments - Stripe\" --reporters cli,htmlextra --reporter-htmlextra-export postman/newman-reports/stripe-report.html",
+    "test:azul": "newman run postman/Payment_Service_Collection.postman_collection.json -e postman/Payment_Service_Development.postman_environment.json --folder \"Payments - Azul\" --reporters cli,htmlextra --reporter-htmlextra-export postman/newman-reports/azul-report.html",
+    "test:errors": "newman run postman/Payment_Service_Collection.postman_collection.json -e postman/Payment_Service_Development.postman_environment.json --folder \"Error Scenarios\" --reporters cli",
+    "test:performance": "newman run postman/Payment_Service_Collection.postman_collection.json -e postman/Payment_Service_Development.postman_environment.json --folder \"Performance Tests\" --reporters cli",
+    "test:production": "newman run postman/Payment_Service_Collection.postman_collection.json -e postman/Payment_Service_Production.postman_environment.json --reporters cli,htmlextra --reporter-htmlextra-export postman/newman-reports/production-report.html",
+    "test:watch": "nodemon --exec npm test --watch postman/Payment_Service_Collection.postman_collection.json",
+    "clean": "powershell -Command \"Remove-Item -Recurse -Force postman/newman-reports -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Force postman/newman-reports | Out-Null\""
   },
   "devDependencies": {
     "newman": "^6.1.1",

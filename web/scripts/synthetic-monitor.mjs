@@ -6,7 +6,7 @@ import { chromium } from '@playwright/test';
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const budgetPath = path.join(rootDir, 'perf-budget.json');
 const reportPath = path.join(rootDir, 'reports', 'synthetic-monitor.json');
-const targetUrl = process.env.SYNTHETIC_BASE_URL || 'http://127.0.0.1:4173';
+const targetUrl = process.env.SYNTHETIC_BASE_URL || 'http://127.0.0.1:5173';
 
 function readBudget() {
   const raw = fs.readFileSync(budgetPath, 'utf8');

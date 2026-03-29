@@ -1,16 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import axios from 'axios';
 import apiClient from '../apiClient';
 import authService from './authService';
 import productService from './productService';
 import cartService from './cartService';
 import orderService from './orderService';
-
-vi.mock('axios', () => ({
-  default: {
-    post: vi.fn(),
-  },
-}));
 
 vi.mock('../apiClient', () => ({
   default: {
@@ -21,10 +14,6 @@ vi.mock('../apiClient', () => ({
   },
 }));
 
-type MockedAxios = {
-  post: ReturnType<typeof vi.fn>;
-};
-
 type MockedApiClient = {
   get: ReturnType<typeof vi.fn>;
   post: ReturnType<typeof vi.fn>;
@@ -32,7 +21,6 @@ type MockedApiClient = {
   delete: ReturnType<typeof vi.fn>;
 };
 
-const mockedAxios = axios as unknown as MockedAxios;
 const mockedApiClient = apiClient as unknown as MockedApiClient;
 
 describe('commerce frontend flow contracts', () => {
@@ -41,7 +29,7 @@ describe('commerce frontend flow contracts', () => {
   });
 
   it('covers login -> shop -> cart -> checkout -> order detail service flow', async () => {
-    mockedAxios.post.mockResolvedValueOnce({
+    mockedApiClient.post.mockResolvedValueOnce({
       data: {
         access_token: 'access-token',
         refresh_token: 'refresh-token',
@@ -105,7 +93,10 @@ describe('commerce frontend flow contracts', () => {
     const listedOrders = await orderService.listOrders();
     const orderDetail = await orderService.getOrder('ord-1');
 
-    expect(mockedAxios.post).toHaveBeenCalledTimes(1);
+    expect(mockedApiClient.post).toHaveBeenCalledWith('/auth/login', {
+      email: 'user@example.com',
+      password: 'super-secret-password',
+    });
     expect(mockedApiClient.get).toHaveBeenCalledWith('/api/products/', { params: {} });
     expect(mockedApiClient.post).toHaveBeenCalledWith('/carts', {});
     expect(mockedApiClient.post).toHaveBeenCalledWith(

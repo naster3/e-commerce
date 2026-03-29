@@ -1,6 +1,4 @@
-"""
-Payment service auth utilities backed by shared monolith auth module.
-"""
+"""Payment service auth utilities backed by shared auth core."""
 
 from __future__ import annotations
 
@@ -14,7 +12,7 @@ ROOT_DIR = Path(__file__).resolve().parents[3]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from shared.security import AuthConfig, SharedAuth
+from shared.security.core import AuthConfig, SharedAuth
 
 
 _auth = SharedAuth(
@@ -40,25 +38,8 @@ def verify_api_key(api_key: str) -> bool:
     return _auth.verify_api_key(api_key)
 
 
-def get_auth_token() -> Optional[str]:
-    """Extract auth token from request headers."""
-    return _auth.get_auth_token()
-
-
 def get_trace_id() -> str:
     """Get request trace id."""
-    return _auth.get_trace_id()
+    from shared.http.asgi import generate_trace_id
 
-
-def require_auth(f):
-    """Decorator that requires valid JWT authentication."""
-    return _auth.require_auth(
-        pass_user_in_kwargs=False,
-        allow_api_key=False,
-        unauthorized_message="Autenticacion requerida",
-    )(f)
-
-
-def require_roles(*roles):
-    """Decorator that requires at least one role in JWT payload."""
-    return _auth.require_roles(*roles)
+    return generate_trace_id()

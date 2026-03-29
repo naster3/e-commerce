@@ -1,0 +1,74 @@
+name: ecommerce-local-prod
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: ecommerce-redis
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  monolith:
+    build:
+      context: .
+      dockerfile: docker/local/monolith.Dockerfile
+    container_name: ecommerce-monolith
+    restart: unless-stopped
+    environment:
+      MONOLITH_HOST: 0.0.0.0
+      MONOLITH_PORT: 5000
+      MONOLITH_DEBUG: "false"
+      MONOLITH_AUTH_ENV: development
+      MONOLITH_STRICT_STARTUP: "${MONOLITH_STRICT_STARTUP:-false}"
+      MONOLITH_REQUIRED_SERVICES: "${MONOLITH_REQUIRED_SERVICES:-auth,catalog,cart,orders,notifications,payments}"
+      ENVIRONMENT: development
+      APP_ENV: development
+      CORS_ORIGINS: "http://localhost:8080,http://127.0.0.1:8080"
+      AUTO_CREATE_SCHEMA: "${AUTO_CREATE_SCHEMA:-true}"
+      AUTH_AUTO_CREATE_SCHEMA: "${AUTH_AUTO_CREATE_SCHEMA:-true}"
+      SHOPPING_AUTO_CREATE_SCHEMA: "${SHOPPING_AUTO_CREATE_SCHEMA:-true}"
+      NOTIFICATION_AUTO_CREATE_SCHEMA: "${NOTIFICATION_AUTO_CREATE_SCHEMA:-true}"
+      PAYMENT_AUTO_CREATE_SCHEMA: "${PAYMENT_AUTO_CREATE_SCHEMA:-true}"
+      JWT_SECRET_KEY: "${JWT_SECRET_KEY:-dev-monolith-jwt-secret-change-this}"
+      JWT_SECRET: "${JWT_SECRET:-dev-monolith-jwt-secret-change-this}"
+      JWT_ALGORITHM: "${JWT_ALGORITHM:-HS256}"
+      SECRET_KEY: "${SECRET_KEY:-dev-monolith-secret-change-this}"
+      NOTIFICATION_WEBHOOK_API_KEY: "${NOTIFICATION_WEBHOOK_API_KEY:-dev-monolith-webhook-key}"
+      ALLOWED_WEBHOOK_KEYS: "${ALLOWED_WEBHOOK_KEYS:-payments:dev-monolith-webhook-key}"
+      SANITY_PROJECT_ID: "${SANITY_PROJECT_ID:-${VITE_SANITY_PROJECT_ID:-}}"
+      SANITY_DATASET: "${SANITY_DATASET:-${VITE_SANITY_DATASET:-production}}"
+      SANITY_API_VERSION: "${SANITY_API_VERSION:-${VITE_SANITY_API_VERSION:-2024-01-01}}"
+      SANITY_TOKEN: "${SANITY_TOKEN:-${VITE_SANITY_TOKEN:-}}"
+      REDIS_URL: "redis://redis:6379/0"
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "5000:5000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:5000/"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/local/web.Dockerfile
+      args:
+        VITE_MONOLITH_URL: /
+        VITE_SANITY_PROJECT_ID: "${VITE_SANITY_PROJECT_ID:-}"
+        VITE_SANITY_DATASET: "${VITE_SANITY_DATASET:-production}"
+        VITE_SANITY_API_VERSION: "${VITE_SANITY_API_VERSION:-2024-01-01}"
+        VITE_SANITY_TOKEN: "${VITE_SANITY_TOKEN:-}"
+    container_name: ecommerce-web
+    restart: unless-stopped
+    depends_on:
+      monolith:
+        condition: service_healthy
+    ports:
+      - "8080:80"

@@ -1,7 +1,6 @@
-version: '3.8'
+version: "3.8"
 
 services:
-  # Base de datos PostgreSQL
   postgres:
     image: postgres:15-alpine
     container_name: payment-service-db
@@ -12,7 +11,7 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - payment_service_postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U paymentuser -d payment_service"]
       interval: 10s
@@ -21,57 +20,45 @@ services:
     networks:
       - payment-network
 
-  # Backend - Payment Service
   payment-service:
     build:
-      context: ./backend
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: payment-service/Dockerfile
     container_name: payment-service-api
     ports:
       - "5002:5002"
     environment:
-      - ENVIRONMENT=development
-      - DEBUG=True
-      - DATABASE_URL=postgresql://paymentuser:paymentpass@postgres:5432/payment_service
-      - SECRET_KEY=dev-secret-key-change-in-production
-      - JWT_SECRET_KEY=dev-jwt-secret-key
-      - API_KEY=dev-api-key-12345
-      - CORS_ORIGINS=http://localhost:3000
-      - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY}
-      - STRIPE_PUBLISHABLE_KEY=${STRIPE_PUBLISHABLE_KEY}
-      - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET}
-      - AZUL_MERCHANT_ID=${AZUL_MERCHANT_ID}
-      - AZUL_AUTH_KEY=${AZUL_AUTH_KEY}
-      - USER_SERVICE_URL=http://user-service:5001
-      - ORDER_SERVICE_URL=http://order-service:5002
-      - NOTIFICATION_SERVICE_URL=http://notification-service:5003
+      ENVIRONMENT: development
+      DEBUG: "true"
+      PORT: "5002"
+      DATABASE_URL: postgresql+psycopg://paymentuser:paymentpass@postgres:5432/payment_service
+      SECRET_KEY: dev-secret-key-change-in-production
+      JWT_SECRET_KEY: dev-jwt-secret-key-with-min-32-bytes
+      API_KEY: dev-api-key-12345
+      CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      AZUL_MERCHANT_ID: ${AZUL_MERCHANT_ID:-}
+      AZUL_AUTH_KEY: ${AZUL_AUTH_KEY:-}
+      MONOLITH_INTERNAL_BASE_URL: http://host.docker.internal:5000
+      ENABLE_MOCK_GATEWAY: "true"
+      USER_VALIDATION_ENABLED: "false"
     depends_on:
       postgres:
         condition: service_healthy
-    networks:
-      - payment-network
-    restart: unless-stopped
-
-  # Frontend - React App
-  payment-frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    container_name: payment-service-frontend
-    ports:
-      - "3000:3000"
-    environment:
-      - REACT_APP_API_URL=http://localhost:5000
-      - REACT_APP_STRIPE_PUBLISHABLE_KEY=${STRIPE_PUBLISHABLE_KEY}
-    depends_on:
-      - payment-service
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import requests; requests.get('http://localhost:5002/health', timeout=5)\""]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
     networks:
       - payment-network
     restart: unless-stopped
 
 volumes:
-  postgres_data:
-    driver: local
+  payment_service_postgres_data:
 
 networks:
   payment-network:

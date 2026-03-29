@@ -33,9 +33,9 @@ def _to_bool(raw: Optional[str], default: bool = False) -> bool:
 def is_production_environment(environment: Optional[str] = None) -> bool:
     env = (
         environment
+        or os.getenv("APP_ENV")
         or os.getenv("ENVIRONMENT")
         or os.getenv("FLASK_ENV")
-        or os.getenv("APP_ENV")
         or "development"
     )
     return env.strip().lower() in PRODUCTION_ENVS

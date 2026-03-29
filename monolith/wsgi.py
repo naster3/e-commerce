@@ -1,2 +1,1 @@
-from app import application
-
+from monolith_fastapi.app import application

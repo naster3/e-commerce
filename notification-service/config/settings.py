@@ -11,18 +11,28 @@ if str(ROOT_DIR) not in sys.path:
 from shared.security.secrets import get_secret, get_secret_strict
 
 
+def _app_env(default: str = "development") -> str:
+    return (
+        os.getenv("APP_ENV")
+        or os.getenv("ENVIRONMENT")
+        or default
+    )
+
+
 @dataclass
 class Settings:
     """Application settings loaded from environment variables"""
     
-    # Flask
-    FLASK_ENV: str = os.getenv('FLASK_ENV', 'development')
+    # Runtime
+    APP_ENV: str = _app_env("development")
     SECRET_KEY: str = get_secret_strict(
         'SECRET_KEY',
         default_dev='dev-secret-key-change-me',
-        environment=os.getenv('FLASK_ENV', 'development'),
+        environment=APP_ENV,
     )
-    DEBUG: bool = FLASK_ENV == 'development'
+    DEBUG: bool = os.getenv("APP_DEBUG", os.getenv("DEBUG", "true" if APP_ENV == "development" else "false")).lower() == "true"
+    HOST: str = os.getenv("APP_HOST", os.getenv("HOST", "0.0.0.0"))
+    PORT: int = int(os.getenv("APP_PORT", os.getenv("PORT", "8000")))
 
     _SERVICE_ROOT: Path = Path(__file__).resolve().parent.parent
     _SQLITE_DEV_URL: str = f"sqlite:///{(_SERVICE_ROOT / 'notifications_dev.db').as_posix()}"
@@ -31,13 +41,13 @@ class Settings:
     # Database
     DB_URL: str = os.getenv(
         'DB_URL',
-        _POSTGRES_DEFAULT_URL if FLASK_ENV == 'production' else _SQLITE_DEV_URL
+        _POSTGRES_DEFAULT_URL if APP_ENV == 'production' else _SQLITE_DEV_URL
     )
-    DB_POOL_SIZE: int = int(os.getenv('DB_POOL_SIZE', '20' if FLASK_ENV == 'production' else '10'))
-    DB_MAX_OVERFLOW: int = int(os.getenv('DB_MAX_OVERFLOW', '40' if FLASK_ENV == 'production' else '20'))
-    DB_POOL_RECYCLE: int = int(os.getenv('DB_POOL_RECYCLE', '1800' if FLASK_ENV == 'production' else '3600'))
+    DB_POOL_SIZE: int = int(os.getenv('DB_POOL_SIZE', '20' if APP_ENV == 'production' else '10'))
+    DB_MAX_OVERFLOW: int = int(os.getenv('DB_MAX_OVERFLOW', '40' if APP_ENV == 'production' else '20'))
+    DB_POOL_RECYCLE: int = int(os.getenv('DB_POOL_RECYCLE', '1800' if APP_ENV == 'production' else '3600'))
     DB_POOL_TIMEOUT: int = int(os.getenv('DB_POOL_TIMEOUT', '30'))
-    DB_CONNECT_TIMEOUT: int = int(os.getenv('DB_CONNECT_TIMEOUT', '5' if FLASK_ENV == 'production' else '10'))
+    DB_CONNECT_TIMEOUT: int = int(os.getenv('DB_CONNECT_TIMEOUT', '5' if APP_ENV == 'production' else '10'))
     
     # Redis
     REDIS_URL: str = os.getenv('REDIS_URL', 'redis://localhost:6379/0')
@@ -50,7 +60,7 @@ class Settings:
     JWT_SECRET_KEY: str = get_secret_strict(
         'JWT_SECRET_KEY',
         default_dev=get_secret('JWT_SECRET', default=''),
-        environment=os.getenv('FLASK_ENV', 'development'),
+        environment=APP_ENV,
     )
     JWT_PUBLIC_KEY: str = get_secret('JWT_PUBLIC_KEY', default='')
     JWT_ALGORITHM: str = os.getenv('JWT_ALGORITHM', 'RS256')
@@ -96,7 +106,7 @@ class Settings:
     CORS_ORIGINS: List[str] = field(
         default_factory=lambda: os.getenv(
             'CORS_ORIGINS',
-            'http://localhost:3000,http://localhost:5173'
+            'http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173'
         ).split(',')
     )
     

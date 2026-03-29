@@ -5,8 +5,12 @@ Tests para las entidades del dominio.
 import pytest
 from decimal import Decimal
 
-from domain import Cart, CartItem, Money, SKU, CartStatus
-from domain.exceptions import InvalidQuantityException, MaxQuantityExceededException, CurrencyMismatchException
+from shooping.domain import Cart, CartItem, CartStatus, Money, SKU
+from shooping.domain.exceptions import (
+    CurrencyMismatchException,
+    InvalidQuantityException,
+    MaxQuantityExceededException,
+)
 
 
 class TestMoney:

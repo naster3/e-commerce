@@ -36,18 +36,18 @@ avg_over_time(up{job="orders-service"}[30d])
 ```
 
 ### HTTP Error Rate
-For services instrumented by `prometheus_flask_exporter`:
+For services instrumented through the shared ASGI HTTP metrics layer:
 ```promql
-sum(rate(flask_http_request_total{job="orders-service",status=~"5.."}[5m]))
+sum(rate(http_requests_total{job="orders-service",status=~"5.."}[5m]))
 /
-sum(rate(flask_http_request_total{job="orders-service"}[5m]))
+sum(rate(http_requests_total{job="orders-service"}[5m]))
 ```
 
 ### HTTP Latency p95
 ```promql
 histogram_quantile(
   0.95,
-  sum(rate(flask_http_request_duration_seconds_bucket{job="orders-service"}[5m])) by (le)
+  sum(rate(http_request_duration_seconds_bucket{job="orders-service"}[5m])) by (le)
 )
 ```
 

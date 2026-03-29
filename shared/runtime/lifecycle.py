@@ -1,10 +1,21 @@
-"""Reusable runtime lifecycle management for Flask apps."""
+"""Reusable runtime lifecycle management for ASGI apps."""
 
 from __future__ import annotations
 
 import atexit
 import logging
 from typing import Any, Callable
+
+
+def _ensure_state_namespace(app) -> Any:
+    """Return an app.state-like namespace and create it if missing."""
+    state = getattr(app, "state", None)
+    if state is None:
+        class _State:
+            pass
+        state = _State()
+        setattr(app, "state", state)
+    return state
 
 
 class RuntimeLifecycle:
@@ -26,12 +37,13 @@ class RuntimeLifecycle:
         self._shutdown_registered = False
 
     def start(self, app) -> Any:
-        """Bootstrap runtime state and attach it to app.extensions."""
+        """Bootstrap runtime state and attach it to app.state."""
         if self._state is not None:
             self.stop()
 
         self._state = self._bootstrap()
-        app.extensions[self.extension_key] = self._state
+        state = _ensure_state_namespace(app)
+        setattr(state, self.extension_key, self._state)
 
         if not self._shutdown_registered:
             atexit.register(self.stop)

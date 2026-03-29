@@ -1,4 +1,4 @@
-"""Shopping cart auth utilities backed by shared auth module."""
+"""Shopping cart auth utilities backed by shared auth core."""
 
 from __future__ import annotations
 
@@ -11,12 +11,12 @@ ROOT_DIR = Path(__file__).resolve().parents[3]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from shared.security import AuthConfig, SharedAuth
+from shared.security.core import AuthConfig, SharedAuth
 
 
 _auth = SharedAuth(
     AuthConfig.from_env(
-        environment=os.getenv("ENVIRONMENT", os.getenv("FLASK_ENV", "development")),
+        environment=os.getenv("APP_ENV", os.getenv("ENVIRONMENT", "development")),
     ),
     logger_name=__name__,
 )
@@ -41,13 +41,6 @@ def verify_api_key(api_key: str) -> bool:
 
 def get_trace_id() -> str:
     """Get request trace id."""
-    return _auth.get_trace_id()
+    from shared.http.asgi import generate_trace_id
 
-
-def require_auth(func):
-    """Require valid JWT auth for protected endpoints."""
-    return _auth.require_auth(
-        pass_user_in_kwargs=False,
-        allow_api_key=False,
-        unauthorized_message="Autenticacion requerida",
-    )(func)
+    return generate_trace_id()

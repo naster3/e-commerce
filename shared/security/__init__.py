@@ -1,6 +1,6 @@
 """Shared security utilities."""
 
-from .auth import AuthConfig, SharedAuth
+from .core import AuthConfig, SharedAuth
 from .secrets import (
     SecretManager,
     SecretManagerConfig,

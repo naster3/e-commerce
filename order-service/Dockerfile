@@ -1,23 +1,18 @@
 FROM python:3.11-slim
 
-# Establecer directorio de trabajo
 WORKDIR /app
 
-# Copiar requirements
-COPY requirements.txt .
+COPY requirements.txt /app/requirements.txt
+RUN pip install --no-cache-dir -r /app/requirements.txt
 
-# Instalar dependencias
-RUN pip install --no-cache-dir -r requirements.txt
+COPY shared /app/shared
+COPY order-service /app/order-service
 
-# Copiar código
-COPY . .
+WORKDIR /app/order-service
 
-# Exponer puerto
-EXPOSE 5000
+EXPOSE 5002
 
-# Variables de entorno por defecto
-ENV FLASK_HOST=0.0.0.0
-ENV FLASK_PORT=5000
+ENV APP_HOST=0.0.0.0
+ENV APP_PORT=5002
 
-# Comando para ejecutar
-CMD ["python", "app.py"]
+CMD ["gunicorn", "--bind", "0.0.0.0:5002", "--workers", "4", "--worker-class", "uvicorn.workers.UvicornWorker", "app:app"]

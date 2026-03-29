@@ -22,7 +22,7 @@ def env_flag(name: str, default: bool = False) -> bool:
 
 def can_start_in_debug_reloader(debug_enabled: bool) -> bool:
     """
-    Avoid duplicate worker startup with Flask debug reloader.
+    Avoid duplicate worker startup with the development reloader.
     Child process has WERKZEUG_RUN_MAIN=true.
     """
     if not debug_enabled:

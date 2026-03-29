@@ -1,6 +1,6 @@
 # Monolith Backend (Option 1: Keep Sanity)
 
-Este backend corre `auth`, `catalog`, `cart`, `orders`, `notifications` y `payments` en un solo proceso Flask/WSGI.
+Este backend corre `auth`, `catalog`, `cart`, `orders`, `notifications` y `payments` en un solo proceso FastAPI/ASGI.
 Sanity Studio/CMS se mantiene separado en `/sanity`.
 
 ## Endpoints base
@@ -34,7 +34,7 @@ python -m venv .venv
 .venv\Scripts\activate
 pip install -r requirements.txt
 copy monolith\.env.example monolith\.env
-python monolith\run.py
+python monolith_fastapi\run.py
 ```
 
 Monolito: `http://localhost:5000`
@@ -62,6 +62,7 @@ pnpm run dev:all:stop
 
 ## Notas tecnicas
 
+- El gateway operativo vive en `monolith_fastapi/`; `monolith/` se conserva como alias de compatibilidad.
 - La app usa carga dinamica para evitar colisiones de imports entre servicios legacy.
 - `payment-service` se carga al final y se mantiene en memoria porque usa imports relativos perezosos.
 - Si un modulo no carga por dependencias faltantes, el monolito sigue levantando y lo reporta en `GET /health`.

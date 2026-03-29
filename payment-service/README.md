@@ -1,211 +1,173 @@
-﻿# Payment Service - Backend
+# Payment Service
 
-> Nota: este repo usa un unico entorno Python compartido en `/.venv` y un unico `requirements.txt` en la raiz.
+Servicio de pagos del monorepo `e-commerce`. Corre sobre FastAPI/ASGI y centraliza creacion, confirmacion, reembolso y webhooks de pagos.
 
-Microservicio de pagos construido con Flask, diseÃ±ado para procesar pagos a travÃ©s de mÃºltiples pasarelas (Stripe y Azul).
+> Nota: el proyecto usa un solo entorno Python compartido en `/.venv` y un solo `requirements.txt` en la raiz.
 
-## CaracterÃ­sticas
+## Resumen
 
-- âœ… Arquitectura en capas (Routes, Services, Adapters, Models)
-- âœ… PatrÃ³n Strategy para mÃºltiples pasarelas de pago
-- âœ… IntegraciÃ³n con Stripe y Azul Popular (RD)
-- âœ… AutenticaciÃ³n JWT y API Keys
-- âœ… ValidaciÃ³n robusta con Pydantic
-- âœ… Logging estructurado
-- âœ… Health checks y mÃ©tricas
-- âœ… Webhooks seguros
-- âœ… Base de datos PostgreSQL con SQLAlchemy
-- âœ… Dockerizado y listo para producciÃ³n
+- Servicio HTTP de pagos con soporte para Stripe y Azul.
+- Runtime nativo en `payment-service/app/fastapi/`.
+- Persistencia con SQLAlchemy.
+- Health, readiness y metricas incluidas.
+- Se monta en el gateway principal bajo `/payments`.
 
-## Estructura del Proyecto
+## Rutas en el monolito
+
+Cuando el gateway principal esta levantado, este servicio queda expuesto en:
+
+- Base del servicio: `http://127.0.0.1:5000/payments`
+- Health: `http://127.0.0.1:5000/payments/health`
+- Ready: `http://127.0.0.1:5000/payments/ready`
+- Metrics: `http://127.0.0.1:5000/payments/metrics`
+- Docs: `http://127.0.0.1:5000/payments/docs`
+
+Si ejecutas solo este servicio, por defecto escucha en `http://127.0.0.1:5000`. El compose standalone de este directorio lo publica en `http://127.0.0.1:5002`.
+
+## Stack
+
+- FastAPI
+- Uvicorn / Gunicorn
+- SQLAlchemy
+- Pydantic
+- Stripe
+- Azul
+- pytest
+
+## Estructura
 
 ```text
 payment-service/
-  app/
-    api/routes/                # Entrypoints modulares de endpoints
-    application/services/      # Entrypoints modulares de casos de uso
-    infrastructure/gateways/   # Entrypoints modulares de pasarelas
-    domain/                    # Entrypoints modulares de modelos/schemas
-    core/                      # Entrypoints modulares de config base
-    routes/                    # Compatibilidad legacy (sin romper imports)
-    services/                  # Compatibilidad legacy (sin romper imports)
-    adapters/                  # Compatibilidad legacy (sin romper imports)
-    models/
-    schemas/
-    utils/
-    app.py
-  tests/
-  migrations/
+|-- app/
+|   |-- fastapi/                  # App FastAPI nativa, lifecycle y routers
+|   |-- adapters/                 # Integraciones de gateways
+|   |-- application/             # Capa de aplicacion
+|   |-- config/                  # Settings centralizados
+|   |-- core/                    # Wrappers de compatibilidad
+|   |-- domain/                  # Modelos y schemas de dominio
+|   |-- infrastructure/          # Gateways e integraciones
+|   |-- models/                  # Modelos ORM
+|   |-- schemas/                 # Schemas HTTP
+|   |-- services/                # Servicios de negocio
+|   |-- utils/                   # DB, auth, logging, runtime
+|   `-- app.py                   # Entrypoint ASGI de compatibilidad
+|-- docs/                        # Guias y ejemplos
+|-- migrations/                  # SQL de migraciones
+|-- postman/                     # Colecciones y ambientes
+|-- tests/                       # Tests del servicio
+|-- Dockerfile
+|-- docker-compose.yml
+|-- fastapi_app.py               # Alias de compatibilidad
+|-- run.py
+`-- start.sh
 ```
 
-## InstalaciÃ³n
+## Endpoints principales
 
-### Desarrollo Local
+```text
+POST /api/payments/create
+POST /api/payments/confirm
+POST /api/payments/refund
+POST /api/payments/{payment_id}/cancel
+GET  /api/payments/{payment_id}
+GET  /api/payments/user/{user_id}
+GET  /health
+GET  /ready
+GET  /metrics
+POST /webhooks/stripe
+POST /webhooks/azul
+```
 
-1. Crear entorno virtual:
+## Como ejecutarlo
+
+### Opcion 1: levantar todo el proyecto
+
+Desde la raiz del repo:
+
+```bash
+pnpm run dev:all
+```
+
+### Opcion 2: levantar solo el monolito FastAPI
+
+Desde la raiz del repo:
+
 ```bash
 python -m venv .venv
-source .venv/bin/activate  # Linux/Mac
-# o
-.venv\Scripts\activate  # Windows
-```
-
-2. Instalar dependencias:
-```bash
+.venv\Scripts\activate
 pip install -r requirements.txt
+python monolith_fastapi\run.py
 ```
 
-3. Configurar variables de entorno:
-```bash
-cp .env.example .env
-# Editar .env con tus credenciales
-```
+### Opcion 3: levantar solo este servicio
 
-4. Iniciar base de datos:
-```bash
-docker-compose up postgres -d
-```
-
-5. Ejecutar aplicaciÃ³n:
-```bash
-python -m app.app
-```
-
-### Con Docker
+Desde la raiz del repo:
 
 ```bash
-# Desde la raÃ­z del proyecto
-docker-compose up payment-service
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+python payment-service\run.py
 ```
 
-## API Endpoints
+## Variables de entorno relevantes
 
-### Pagos
+```dotenv
+ENVIRONMENT=development
+DEBUG=false
+PORT=5000
+DATABASE_URL=sqlite:///payment-service/payment_service_dev.db
+SECRET_KEY=change-this-in-production
+JWT_SECRET_KEY=change-this-jwt-secret
+API_KEY=
+ENFORCE_IDEMPOTENCY=true
+MONOLITH_INTERNAL_BASE_URL=http://localhost:5000
+STRIPE_SECRET_KEY=
+STRIPE_PUBLISHABLE_KEY=
+STRIPE_WEBHOOK_SECRET=
+AZUL_MERCHANT_ID=
+AZUL_AUTH_KEY=
+CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+```
 
-- `POST /api/payments/create` - Crear nuevo pago
-- `POST /api/payments/confirm` - Confirmar pago
-- `POST /api/payments/refund` - Reembolsar pago
-- `POST /api/payments/cancel` - Cancelar pago
-- `GET /api/payments/{id}` - Obtener pago por ID
-- `GET /api/payments/user/{user_id}` - Listar pagos de usuario
-- `GET /api/payments/order/{order_id}` - Listar pagos de orden
+Notas:
 
-### Webhooks
+- En desarrollo el servicio puede usar SQLite local por defecto.
+- En produccion conviene usar `DATABASE_URL` apuntando a PostgreSQL.
+- El compose standalone fija `PORT=5002` para evitar choque con el gateway principal.
 
-- `POST /webhooks/stripe` - Webhook de Stripe
-- `POST /webhooks/azul` - Webhook de Azul
+## Docker standalone
 
-### Health & Monitoring
-
-- `GET /health` - Health check
-- `GET /ready` - Readiness check
-- `GET /metrics` - MÃ©tricas Prometheus
-
-## Ejemplo de Uso
-
-### Crear un Pago
+Este directorio mantiene un compose local solo para `payment-service` + PostgreSQL:
 
 ```bash
-curl -X POST http://localhost:5000/api/payments/create \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer YOUR_JWT_TOKEN" \
-  -d '{
-    "user_id": "user_123",
-    "order_id": "order_456",
-    "amount": 99.99,
-    "currency": "USD",
-    "gateway": "STRIPE",
-    "customer_email": "cliente@example.com",
-    "payment_method_token": "pm_card_visa"
-  }'
+cd payment-service
+docker compose up --build -d
 ```
 
-### Respuesta
+URLs esperadas:
 
-```json
-{
-  "id": "550e8400-e29b-41d4-a716-446655440000",
-  "trace_id": "PAY-ABC123",
-  "status": "APPROVED",
-  "amount": 99.99,
-  "currency": "USD",
-  "gateway": "STRIPE",
-  "created_at": "2024-01-15T10:30:00Z"
-}
-```
+- API: `http://localhost:5002`
+- Health: `http://localhost:5002/health`
+- Metrics: `http://localhost:5002/metrics`
 
-## ConfiguraciÃ³n de Pasarelas
+## Ejemplo rapido
 
-### Stripe
-
-1. Obtener claves desde: https://dashboard.stripe.com/apikeys
-2. Configurar en `.env`:
-```
-STRIPE_SECRET_KEY=sk_test_...
-STRIPE_PUBLISHABLE_KEY=pk_test_...
-STRIPE_WEBHOOK_SECRET=whsec_...
-```
-
-### Azul (RepÃºblica Dominicana)
-
-1. Contactar a Azul para obtener credenciales
-2. Configurar en `.env`:
-```
-AZUL_MERCHANT_ID=your_id
-AZUL_AUTH_KEY=your_key
+```bash
+curl -X POST http://localhost:5000/api/payments/create ^
+  -H "Content-Type: application/json" ^
+  -H "Authorization: Bearer YOUR_JWT_TOKEN" ^
+  -d "{\"user_id\":\"user_123\",\"order_id\":\"order_456\",\"amount\":99.99,\"currency\":\"USD\",\"gateway\":\"STRIPE\",\"customer_email\":\"cliente@example.com\",\"payment_method_token\":\"pm_card_visa\"}"
 ```
 
 ## Testing
 
+Desde la raiz del repo:
+
 ```bash
-# Ejecutar todos los tests
-pytest
-
-# Con coverage
-pytest --cov=app --cov-report=html
-
-# Tests especÃ­ficos
-pytest tests/unit/
-pytest tests/integration/
+.\.venv\Scripts\python.exe -m pytest tests\unit\test_fastapi_payment_app.py payment-service\tests\test_hardening.py -q
 ```
 
-## Seguridad
+## Estado
 
-- âœ… Nunca exponer claves privadas en el cÃ³digo
-- âœ… Usar variables de entorno para credenciales
-- âœ… Validar firmas de webhooks
-- âœ… Implementar rate limiting en producciÃ³n
-- âœ… Usar HTTPS en producciÃ³n
-- âœ… Sanitizar inputs del usuario
-
-## Monitoreo
-
-El servicio expone mÃ©tricas en `/metrics` compatibles con Prometheus:
-- Total de pagos
-- Pagos aprobados
-- Pagos pendientes
-- Pagos rechazados
-
-## Troubleshooting
-
-### Error de conexiÃ³n a base de datos
-```bash
-# Verificar que PostgreSQL estÃ© corriendo
-docker-compose ps postgres
-
-# Ver logs
-docker-compose logs postgres
-```
-
-### Gateway no disponible
-```bash
-# Verificar configuraciÃ³n en .env
-# Verificar logs del servicio
-docker-compose logs payment-service
-```
-
-## Licencia
-
-MIT
-
-
+Servicio migrado a FastAPI con routers nativos en `app/fastapi`. La mayor deuda restante esta en docs auxiliares y tooling standalone historico, no en el runtime principal.

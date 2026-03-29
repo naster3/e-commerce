@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 class TracingManager:
     """
     Manager for distributed tracing using OpenTelemetry.
-    Sends traces to Jaeger or other OTLP-compatible backends.
+    Sends traces to OTLP-compatible backends.
     """
     
     def __init__(self):
@@ -39,7 +39,7 @@ class TracingManager:
             resource = Resource.create({
                 "service.name": "notification-service",
                 "service.version": "1.0.0",
-                "deployment.environment": settings.FLASK_ENV
+                "deployment.environment": settings.APP_ENV
             })
             
             # Create tracer provider

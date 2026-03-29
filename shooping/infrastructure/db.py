@@ -3,6 +3,7 @@
 
 import os
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any, Dict
 
 from sqlalchemy import create_engine
@@ -10,13 +11,17 @@ from sqlalchemy.orm import scoped_session, sessionmaker
 
 from .models import Base
 
+APP_ENV = os.getenv("APP_ENV", os.getenv("ENVIRONMENT", "development"))
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_SQLITE_URL = f"sqlite:///{(REPO_ROOT / '.runtime' / 'data' / 'cart_service.db').as_posix()}"
+
 
 class DatabaseConfig:
     """Database engine/session configuration."""
 
     def __init__(self):
-        self.database_url = os.getenv("DATABASE_URL", "sqlite:///./cart_service.db")
-        is_prod = os.getenv("FLASK_ENV", "development") == "production"
+        self.database_url = os.getenv("DATABASE_URL", DEFAULT_SQLITE_URL)
+        is_prod = APP_ENV == "production"
 
         engine_args: Dict[str, Any] = {
             "echo": os.getenv("SQL_ECHO", "false").lower() == "true"

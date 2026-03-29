@@ -1,0 +1,88 @@
+"""Local development fallback catalog data."""
+
+from __future__ import annotations
+
+from copy import deepcopy
+
+DEV_PRODUCTS = [
+    {
+        "_id": "dev-product-1",
+        "_type": "product",
+        "name": "Naster Runner One",
+        "slug": "naster-runner-one",
+        "price": 99.99,
+        "originalPrice": 119.99,
+        "category": "Sneakers",
+        "brand": "Naster",
+        "rating": 4.8,
+        "reviews": 128,
+        "stock": 12,
+        "isFeatured": True,
+        "colors": ["Blanco", "Negro"],
+        "sizes": ["38", "39", "40", "41", "42"],
+        "description": "Sneaker ligera para uso diario con silueta limpia y acabado premium.",
+        "images": [{"asset": {"_id": "dev-image-1", "url": "/placeholder.svg"}}],
+        "image": "/placeholder.svg",
+    },
+    {
+        "_id": "dev-product-2",
+        "_type": "product",
+        "name": "Naster Street Jacket",
+        "slug": "naster-street-jacket",
+        "price": 84.5,
+        "originalPrice": 99.0,
+        "category": "Hombre",
+        "brand": "Naster",
+        "rating": 4.6,
+        "reviews": 74,
+        "stock": 8,
+        "isFeatured": True,
+        "colors": ["Oliva", "Negro"],
+        "sizes": ["S", "M", "L", "XL"],
+        "description": "Chaqueta urbana de corte recto con look minimalista y textura suave.",
+        "images": [{"asset": {"_id": "dev-image-2", "url": "/placeholder.svg"}}],
+        "image": "/placeholder.svg",
+    },
+    {
+        "_id": "dev-product-3",
+        "_type": "product",
+        "name": "Naster Studio Bag",
+        "slug": "naster-studio-bag",
+        "price": 49.99,
+        "originalPrice": 59.99,
+        "category": "Accesorios",
+        "brand": "Naster",
+        "rating": 4.7,
+        "reviews": 52,
+        "stock": 16,
+        "isFeatured": False,
+        "colors": ["Arena", "Negro"],
+        "sizes": ["One Size"],
+        "description": "Bolso compacto para diario con compartimentos internos y correa ajustable.",
+        "images": [{"asset": {"_id": "dev-image-3", "url": "/placeholder.svg"}}],
+        "image": "/placeholder.svg",
+    },
+    {
+        "_id": "dev-product-4",
+        "_type": "product",
+        "name": "Naster Flow Dress",
+        "slug": "naster-flow-dress",
+        "price": 69.99,
+        "originalPrice": 89.99,
+        "category": "Mujer",
+        "brand": "Naster",
+        "rating": 4.9,
+        "reviews": 96,
+        "stock": 10,
+        "isFeatured": True,
+        "colors": ["Beige", "Negro"],
+        "sizes": ["XS", "S", "M", "L"],
+        "description": "Vestido de caída fluida con diseño versátil para día y noche.",
+        "images": [{"asset": {"_id": "dev-image-4", "url": "/placeholder.svg"}}],
+        "image": "/placeholder.svg",
+    },
+]
+
+
+def get_dev_products() -> list[dict]:
+    return deepcopy(DEV_PRODUCTS)

@@ -14,7 +14,7 @@ from .db import (
     SQLAlchemyPreferenceRepository,
 )
 from .cache import redis_client, RedisClient
-from .auth import jwt_auth, require_auth, optional_auth, require_role
+from .auth import jwt_auth
 
 __all__ = [
     "db",
@@ -25,9 +25,6 @@ __all__ = [
     "redis_client",
     "RedisClient",
     "jwt_auth",
-    "require_auth",
-    "optional_auth",
-    "require_role",
 ]
 
 # Optional provider imports

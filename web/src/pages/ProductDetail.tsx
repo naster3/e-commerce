@@ -3,10 +3,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Minus, Plus, Star, Truck } from 'lucide-react';
 import ProductCard from '../components/ProductCard';
-import { sanityClient } from '../lib/sanity.client';
-import { getProductBySlugQuery, getProductsQuery } from '../lib/sanity.queries';
 import { formatCurrency } from '../lib/money';
 import { useCart } from '../app/hooks/useCart';
+import productService from '../shared/services/productService';
 
 type ProductDetailItem = {
   _id: string;
@@ -74,8 +73,8 @@ const ProductDetail = () => {
     try {
       setStatus('loading');
       const [item, allProducts] = await Promise.all([
-        sanityClient.fetch(getProductBySlugQuery, { slug }),
-        sanityClient.fetch(getProductsQuery),
+        slug ? productService.getProductBySlug(slug) : Promise.resolve(null),
+        productService.getProducts({ limit: 200 }),
       ]);
 
       if (!item) {

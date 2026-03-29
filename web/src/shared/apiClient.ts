@@ -7,6 +7,7 @@ const PRODUCT_BASE_URL = `${MONOLITH_BASE_URL}/catalog`;
 const ORDER_BASE_URL = `${MONOLITH_BASE_URL}/orders/api/v1`;
 const CART_BASE_URL = `${MONOLITH_BASE_URL}/cart/api/v1`;
 const PAYMENT_BASE_URL = `${MONOLITH_BASE_URL}/payments/api`;
+const AUTH_BASE_URL = `${MONOLITH_BASE_URL}/auth`;
 const DEFAULT_BASE_URL = MONOLITH_BASE_URL;
 
 export const apiClient = axios.create({
@@ -23,6 +24,14 @@ type RequestConfigWithIdempotency = InternalAxiosRequestConfig & {
 };
 
 function isProtectedApi(url: string = '') {
+  if (url.startsWith('/auth')) {
+    return (
+      url.startsWith('/auth/me') ||
+      url.startsWith('/auth/logout') ||
+      url.startsWith('/auth/change-password')
+    );
+  }
+
   return (
     url.startsWith('/orders') ||
     url.startsWith('/carts') ||
@@ -44,7 +53,10 @@ apiClient.interceptors.request.use(
     const headers = AxiosHeaders.from(config.headers || {});
 
     if (!/^https?:\/\//i.test(url)) {
-      if (url.startsWith('/orders')) {
+      if (url.startsWith('/auth')) {
+        config.baseURL = AUTH_BASE_URL;
+        config.url = url.replace(/^\/auth(?=\/|$)/, '') || '/';
+      } else if (url.startsWith('/orders')) {
         config.baseURL = ORDER_BASE_URL;
       } else if (url.startsWith('/carts')) {
         config.baseURL = CART_BASE_URL;

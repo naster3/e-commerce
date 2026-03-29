@@ -3,9 +3,10 @@
   "private": true,
   "version": "1.0.0",
   "scripts": {
-    "dev:all": "powershell -ExecutionPolicy Bypass -File .\\run-all.ps1",
-    "dev:all:restart": "powershell -ExecutionPolicy Bypass -File .\\run-all.ps1 -Restart",
-    "dev:all:stop": "powershell -ExecutionPolicy Bypass -File .\\stop-all.ps1",
+    "dev:all": "powershell -ExecutionPolicy Bypass -File .\\scripts\\dev\\run-all.ps1",
+    "dev:all:restart": "powershell -ExecutionPolicy Bypass -File .\\scripts\\dev\\run-all.ps1 -Restart",
+    "dev:all:stop": "powershell -ExecutionPolicy Bypass -File .\\scripts\\dev\\stop-all.ps1",
+    "dev:monolith:fastapi": ".\\.venv\\Scripts\\python.exe monolith_fastapi\\run.py",
     "dev:web": "pnpm --dir .\\web dev",
     "build:web": "pnpm --dir .\\web build",
     "preview:web": "pnpm --dir .\\web preview",
@@ -19,6 +20,9 @@
     "test:ops:observability": ".\\.venv\\Scripts\\python.exe -m pytest tests/contracts/test_observability_assets.py -q",
     "test:ops:docs": ".\\.venv\\Scripts\\python.exe -m pytest tests/contracts/test_security_runbook.py tests/contracts/test_incident_runbook.py tests/contracts/test_performance_docs.py tests/contracts/test_db_drill_operability.py tests/contracts/test_oncall_alerting.py tests/contracts/test_ci_cd_assets.py -q",
     "test:e2e:monolith": ".\\.venv\\Scripts\\python.exe -m pytest tests/e2e/test_monolith_modular_runtime.py -q",
-    "ops:secrets:preflight": ".\\.venv\\Scripts\\python.exe scripts/security/verify_secret_manager.py"
+    "ops:secrets:preflight": ".\\.venv\\Scripts\\python.exe scripts/security/verify_secret_manager.py",
+    "docker:prod:up": "docker compose -f docker/compose/local-prod.yml up --build -d",
+    "docker:prod:down": "docker compose -f docker/compose/local-prod.yml down",
+    "docker:prod:logs": "docker compose -f docker/compose/local-prod.yml logs -f --tail=200"
   }
 }

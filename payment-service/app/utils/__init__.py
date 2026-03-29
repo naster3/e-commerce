@@ -1,30 +1,29 @@
 """
-Módulo de utilidades
+Utility exports for payment-service.
 """
-from .auth import require_auth, require_roles, generate_jwt, verify_jwt, get_trace_id
-from .database import init_db, get_db, close_db, create_tables, cleanup_db
+
+from .auth import generate_jwt, get_trace_id, verify_api_key, verify_jwt
+from .database import cleanup_db, create_tables, get_db_session, init_db
+from .logging_config import LogContext, get_logger, log_payment_event, setup_logging
+from .runtime import RuntimeState, bootstrap_background_workers, shutdown_background_workers
 from .validators import (
-    validate_uuid,
+    sanitize_string,
+    validate_amount,
+    validate_currency_code,
     validate_email,
     validate_phone,
-    validate_currency_code,
-    validate_amount,
-    sanitize_string
+    validate_uuid,
 )
-from .logging_config import setup_logging, get_logger, LogContext, log_payment_event
-from .runtime import bootstrap_background_workers, shutdown_background_workers, RuntimeState
 
 __all__ = [
-    "require_auth",
-    "require_roles",
     "generate_jwt",
     "verify_jwt",
+    "verify_api_key",
     "get_trace_id",
     "init_db",
-    "get_db",
-    "close_db",
     "create_tables",
     "cleanup_db",
+    "get_db_session",
     "validate_uuid",
     "validate_email",
     "validate_phone",

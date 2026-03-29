@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Cart Service API",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "description": "Shopping cart endpoints exposed through the monolith gateway."
   },
   "paths": {
@@ -10,12 +10,6 @@
       "get": {
         "operationId": "cartRoot",
         "summary": "Service root"
-      }
-    },
-    "/cart/api/v1/docs": {
-      "get": {
-        "operationId": "cartDocs",
-        "summary": "Service docs payload"
       }
     },
     "/cart/api/v1/health": {

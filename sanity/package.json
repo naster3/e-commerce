@@ -3,9 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "sanity dev",
-    "build": "sanity build",
-    "deploy": "sanity deploy",
+    "dev": "node ./scripts/run-sanity.cjs dev --host 127.0.0.1 --port 3333",
+    "build": "node ./scripts/run-sanity.cjs build",
+    "deploy": "node ./scripts/run-sanity.cjs deploy",
     "seed": "node scripts/seed.js"
   },
   "dependencies": {

@@ -1,4 +1,4 @@
-"""Security regression tests for shared auth behavior."""
+"""Security regression tests for framework-agnostic shared auth behavior."""
 
 from __future__ import annotations
 
@@ -6,21 +6,9 @@ from datetime import UTC, datetime, timedelta
 
 import jwt
 import pytest
-from flask import Flask, jsonify
 
-from shared.security.auth import AuthConfig, SharedAuth
-
-
-def _build_client(auth: SharedAuth):
-    app = Flask(__name__)
-    app.config["TESTING"] = True
-
-    @app.route("/protected", methods=["GET"])
-    @auth.require_auth(allow_api_key=True)
-    def protected():
-        return jsonify({"ok": True}), 200
-
-    return app.test_client()
+import shared.security.core as shared_auth_module
+from shared.security.core import AuthConfig, SharedAuth
 
 
 def test_invalid_bearer_token_is_not_treated_as_api_key():
@@ -32,12 +20,10 @@ def test_invalid_bearer_token_is_not_treated_as_api_key():
             environment="development",
         )
     )
-    client = _build_client(auth)
 
-    response = client.get("/protected", headers={"Authorization": "Bearer invalid.token.here"})
-
-    assert response.status_code == 401
-    assert response.get_json()["error"] == "UNAUTHORIZED"
+    assert auth.normalize_token("Bearer invalid.token.here") == "invalid.token.here"
+    assert auth.verify_jwt("Bearer invalid.token.here") is None
+    assert auth.verify_api_key(None) is False
 
 
 def test_missing_api_key_configuration_rejects_x_api_key_even_in_development():
@@ -49,12 +35,8 @@ def test_missing_api_key_configuration_rejects_x_api_key_even_in_development():
             environment="development",
         )
     )
-    client = _build_client(auth)
 
-    response = client.get("/protected", headers={"X-API-Key": "any-value"})
-
-    assert response.status_code == 401
-    assert response.get_json()["error"] == "UNAUTHORIZED"
+    assert auth.verify_api_key("any-value") is False
 
 
 def test_valid_x_api_key_is_accepted_when_configured():
@@ -66,12 +48,8 @@ def test_valid_x_api_key_is_accepted_when_configured():
             environment="production",
         )
     )
-    client = _build_client(auth)
 
-    response = client.get("/protected", headers={"X-API-Key": "test-key"})
-
-    assert response.status_code == 200
-    assert response.get_json()["ok"] is True
+    assert auth.verify_api_key("test-key") is True
 
 
 def test_valid_jwt_is_accepted():
@@ -83,13 +61,12 @@ def test_valid_jwt_is_accepted():
             environment="production",
         )
     )
-    client = _build_client(auth)
     token = auth.generate_jwt("user-1")
 
-    response = client.get("/protected", headers={"Authorization": f"Bearer {token}"})
+    payload = auth.verify_jwt(token)
 
-    assert response.status_code == 200
-    assert response.get_json()["ok"] is True
+    assert payload is not None
+    assert payload["user_id"] == "user-1"
 
 
 def test_jwt_rotation_accepts_tokens_signed_with_previous_kid():
@@ -108,7 +85,6 @@ def test_jwt_rotation_accepts_tokens_signed_with_previous_kid():
             environment="production",
         )
     )
-    client = _build_client(auth)
 
     new_token = auth.generate_jwt("user-new")
     old_payload = {
@@ -124,11 +100,11 @@ def test_jwt_rotation_accepts_tokens_signed_with_previous_kid():
         headers={"kid": "v1"},
     )
 
-    new_response = client.get("/protected", headers={"Authorization": f"Bearer {new_token}"})
-    old_response = client.get("/protected", headers={"Authorization": f"Bearer {old_token}"})
+    new_payload = auth.verify_jwt(new_token)
+    old_payload_verified = auth.verify_jwt(old_token)
 
-    assert new_response.status_code == 200
-    assert old_response.status_code == 200
+    assert new_payload is not None
+    assert old_payload_verified is not None
 
 
 def test_jwt_rotation_rejects_unknown_kid():
@@ -145,7 +121,6 @@ def test_jwt_rotation_rejects_unknown_kid():
             environment="production",
         )
     )
-    client = _build_client(auth)
 
     rogue_payload = {
         "user_id": "attacker",
@@ -160,18 +135,26 @@ def test_jwt_rotation_rejects_unknown_kid():
         headers={"kid": "v1"},
     )
 
-    response = client.get("/protected", headers={"Authorization": f"Bearer {rogue_token}"})
-
-    assert response.status_code == 401
+    assert auth.verify_jwt(rogue_token) is None
 
 
 def test_auth_config_from_env_fails_in_production_without_jwt_key(monkeypatch):
-    monkeypatch.setenv("FLASK_ENV", "production")
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.delenv("FLASK_ENV", raising=False)
     monkeypatch.setenv("SECRETS_STRICT", "true")
     monkeypatch.setenv("JWT_ALGORITHM", "HS256")
+    monkeypatch.setattr(shared_auth_module, "get_secret", lambda *_args, default="": default)
+    monkeypatch.setattr(
+        shared_auth_module,
+        "get_secret_json",
+        lambda *_args, default=None: {} if default is None else default,
+    )
     monkeypatch.delenv("JWT_SECRET_KEY", raising=False)
+    monkeypatch.delenv("JWT_SECRET_KEY_FILE", raising=False)
     monkeypatch.delenv("JWT_SECRET", raising=False)
+    monkeypatch.delenv("JWT_SECRET_FILE", raising=False)
     monkeypatch.delenv("JWT_SIGNING_KEYS_JSON", raising=False)
+    monkeypatch.delenv("JWT_VERIFICATION_KEYS_JSON", raising=False)
 
     with pytest.raises(ValueError, match="Missing JWT key material for HS algorithm"):
         AuthConfig.from_env(environment="production")

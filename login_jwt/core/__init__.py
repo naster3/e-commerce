@@ -1,14 +1,13 @@
-"""Core application modules (config and extensions)."""
+"""Core configuration helpers for the native FastAPI auth service."""
 
 from .config import (
     Config,
     DevelopmentConfig,
-    TestingConfig,
-    ProductionConfig,
     ENV_CONFIG_DICT,
+    ProductionConfig,
+    TestingConfig,
     get_config,
 )
-from .extensions import db, bcrypt, jwt, cors, ma, init_extensions
 
 __all__ = [
     "Config",
@@ -17,11 +16,4 @@ __all__ = [
     "ProductionConfig",
     "ENV_CONFIG_DICT",
     "get_config",
-    "db",
-    "bcrypt",
-    "jwt",
-    "cors",
-    "ma",
-    "init_extensions",
 ]
-

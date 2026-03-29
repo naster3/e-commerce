@@ -5,7 +5,7 @@ Message Bus simple para domain events.
 import logging
 from typing import Callable, Dict, List, Type
 
-from domain.events import DomainEvent
+from ..domain.events import DomainEvent
 
 logger = logging.getLogger(__name__)
 
@@ -48,14 +48,14 @@ message_bus = MessageBus()
 # Event handlers por defecto
 def log_cart_updated(event):
     """Handler que loguea cuando se actualiza un carrito"""
-    from domain.events import CartUpdated
+    from ..domain.events import CartUpdated
     if isinstance(event, CartUpdated):
         logger.info(f"Carrito {event.cart_id} actualizado - Acción: {event.action}")
 
 
 def invalidate_cart_cache(event):
     """Handler que invalida el cache cuando se actualiza un carrito"""
-    from domain.events import CartUpdated
+    from ..domain.events import CartUpdated
     from .cache import cache_client
     
     if isinstance(event, CartUpdated):
@@ -65,6 +65,6 @@ def invalidate_cart_cache(event):
 
 
 # Suscribir handlers por defecto
-from domain.events import CartUpdated
+from ..domain.events import CartUpdated
 message_bus.subscribe(CartUpdated, log_cart_updated)
 message_bus.subscribe(CartUpdated, invalidate_cart_cache)

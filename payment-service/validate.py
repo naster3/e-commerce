@@ -85,8 +85,8 @@ def main():
     print("-" * 60)
     
     packages = [
-        ("Flask", "3.0.0"),
-        ("flask-cors", "4.0.0"),
+        ("fastapi", "0.117.0"),
+        ("uvicorn", "0.36.0"),
         ("SQLAlchemy", "2.0.23"),
         ("psycopg", "3.2.12"),
         ("pydantic", "2.10.0"),
@@ -94,7 +94,6 @@ def main():
         ("PyJWT", "2.8.0"),
         ("requests", "2.31.0"),
         ("gunicorn", "21.2.0"),
-        ("gevent", "24.10.1"),
         ("pytest", "7.4.3"),
     ]
     

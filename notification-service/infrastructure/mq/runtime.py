@@ -39,7 +39,7 @@ def _is_enabled(env_name: str, default: bool = False) -> bool:
 
 def _can_start_background_workers(debug: bool) -> bool:
     """
-    Avoid double-start when Flask debug reloader is active.
+    Avoid double-start when the development reloader is active.
     Child process has WERKZEUG_RUN_MAIN=true.
     """
     return can_start_in_debug_reloader(debug)
@@ -80,7 +80,7 @@ def bootstrap_mq_runtime(
         return state
 
     if not _can_start_background_workers(debug):
-        logger.info("Skipping MQ bootstrap in Flask reloader parent process")
+        logger.info("Skipping MQ bootstrap in reloader parent process")
         return state
 
     if state.publisher_enabled:

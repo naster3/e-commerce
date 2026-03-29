@@ -1,37 +1,39 @@
-version: '3.9'
+version: "3.9"
 
 services:
-  # Backend API
   api:
     build:
-      context: ./backend
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: notification-service/Dockerfile
     container_name: notif-api
     ports:
       - "8000:8000"
     environment:
-      - FLASK_ENV=production
-      - SECRET_KEY=${SECRET_KEY:-dev-secret-change-in-production}
-      - JWT_PUBLIC_KEY=${JWT_PUBLIC_KEY}
-      - DB_URL=postgresql+psycopg://notif_user:notif_pass@db:5432/notifications
-      - REDIS_URL=redis://redis:6379/0
-      - RABBITMQ_URL=amqp://guest:guest@mq:5672/
-      - EMAIL_PROVIDER=PREFERRED:smtp;FALLBACK:sendgrid
-      - SMTP_HOST=${SMTP_HOST:-smtp.mailtrap.io}
-      - SMTP_PORT=${SMTP_PORT:-587}
-      - SMTP_USER=${SMTP_USER}
-      - SMTP_PASS=${SMTP_PASS}
-      - SENDGRID_API_KEY=${SENDGRID_API_KEY}
-      - SMS_PROVIDER=PREFERRED:twilio;FALLBACK:sns
-      - TWILIO_ACCOUNT_SID=${TWILIO_ACCOUNT_SID}
-      - TWILIO_AUTH_TOKEN=${TWILIO_AUTH_TOKEN}
-      - TWILIO_PHONE=${TWILIO_PHONE}
-      - AWS_REGION=${AWS_REGION:-us-east-1}
-      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
-      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
-      - ALLOWED_WEBHOOK_KEYS=order-service:xyz123,payment-service:abc456,user-service:def789
-      - PROMETHEUS_MULTIPROC_DIR=/tmp
-      - OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318
+      APP_ENV: production
+      APP_HOST: 0.0.0.0
+      APP_PORT: 8000
+      SECRET_KEY: ${SECRET_KEY:-dev-secret-change-in-production}
+      JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:-}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-}
+      DB_URL: postgresql+psycopg://notif_user:notif_pass@db:5432/notifications
+      REDIS_URL: redis://redis:6379/0
+      RABBITMQ_URL: amqp://guest:guest@mq:5672/
+      EMAIL_PROVIDER: PREFERRED:smtp;FALLBACK:sendgrid
+      SMTP_HOST: ${SMTP_HOST:-smtp.mailtrap.io}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SENDGRID_API_KEY: ${SENDGRID_API_KEY:-}
+      SMS_PROVIDER: PREFERRED:twilio;FALLBACK:sns
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_PHONE: ${TWILIO_PHONE:-}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      ALLOWED_WEBHOOK_KEYS: ${ALLOWED_WEBHOOK_KEYS:-order-service:xyz123,payment-service:abc456}
+      PROMETHEUS_MULTIPROC_DIR: /tmp
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
     depends_on:
       db:
         condition: service_healthy
@@ -40,40 +42,21 @@ services:
       mq:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/api/v1/health"]
       interval: 30s
       timeout: 10s
       retries: 3
       start_period: 40s
-    volumes:
-      - ./backend:/app
     networks:
       - notif-network
 
-  # Frontend Web Panel
-  web:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-      target: production
-    container_name: notif-web
-    ports:
-      - "3000:80"
-    environment:
-      - VITE_API_URL=http://localhost:8000
-    depends_on:
-      - api
-    networks:
-      - notif-network
-
-  # PostgreSQL Database
   db:
     image: postgres:16-alpine
     container_name: notif-db
     environment:
-      - POSTGRES_USER=notif_user
-      - POSTGRES_PASSWORD=notif_pass
-      - POSTGRES_DB=notifications
+      POSTGRES_USER: notif_user
+      POSTGRES_PASSWORD: notif_pass
+      POSTGRES_DB: notifications
     ports:
       - "5432:5432"
     volumes:
@@ -86,7 +69,6 @@ services:
     networks:
       - notif-network
 
-  # Redis Cache
   redis:
     image: redis:7-alpine
     container_name: notif-redis
@@ -102,7 +84,6 @@ services:
     networks:
       - notif-network
 
-  # RabbitMQ Message Broker
   mq:
     image: rabbitmq:3.13-management-alpine
     container_name: notif-mq
@@ -110,8 +91,8 @@ services:
       - "5672:5672"
       - "15672:15672"
     environment:
-      - RABBITMQ_DEFAULT_USER=guest
-      - RABBITMQ_DEFAULT_PASS=guest
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     healthcheck:
@@ -119,52 +100,6 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
-    networks:
-      - notif-network
-
-  # Prometheus Monitoring
-  prometheus:
-    image: prom/prometheus:latest
-    container_name: notif-prometheus
-    ports:
-      - "9090:9090"
-    volumes:
-      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
-      - prometheus_data:/prometheus
-    command:
-      - '--config.file=/etc/prometheus/prometheus.yml'
-      - '--storage.tsdb.path=/prometheus'
-    networks:
-      - notif-network
-
-  # Grafana Dashboards
-  grafana:
-    image: grafana/grafana:latest
-    container_name: notif-grafana
-    ports:
-      - "3001:3000"
-    environment:
-      - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=admin
-      - GF_USERS_ALLOW_SIGN_UP=false
-    volumes:
-      - ./infra/grafana/provisioning:/etc/grafana/provisioning
-      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards
-      - grafana_data:/var/lib/grafana
-    depends_on:
-      - prometheus
-    networks:
-      - notif-network
-
-  # Jaeger Tracing (Optional)
-  jaeger:
-    image: jaegertracing/all-in-one:latest
-    container_name: notif-jaeger
-    ports:
-      - "16686:16686"
-      - "4318:4318"
-    environment:
-      - COLLECTOR_OTLP_ENABLED=true
     networks:
       - notif-network
 
@@ -176,5 +111,3 @@ volumes:
   postgres_data:
   redis_data:
   rabbitmq_data:
-  prometheus_data:
-  grafana_data:

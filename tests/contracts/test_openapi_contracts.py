@@ -1,12 +1,18 @@
-"""Contract tests for OpenAPI specs vs backend routes and frontend usage."""
+"""Contract tests for OpenAPI specs vs live FastAPI backend routes and frontend usage."""
 
 from __future__ import annotations
 
+import importlib.util
 import json
+import os
 import re
-from dataclasses import dataclass, field
+import sys
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, Iterable, List, Set, Tuple
+from typing import Any, Callable, Dict, Set, Tuple
+
+from fastapi import FastAPI
+from fastapi.routing import APIRoute
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -14,13 +20,30 @@ OPENAPI_DIR = ROOT_DIR / "docs" / "openapi"
 CHANGELOG_PATH = ROOT_DIR / "docs" / "api" / "CHANGELOG.md"
 HTTP_METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE"}
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
+LEGACY_MODULES = [
+    "config",
+    "api",
+    "routes",
+    "models",
+    "extensions",
+    "utils",
+    "domain",
+    "application",
+    "infrastructure",
+    "schemas",
+    "services",
+    "validators",
+    "core",
+    "app",
+]
 
 
 @dataclass(frozen=True)
-class RouteSource:
-    file: Path
-    default_prefix: str
-    router_prefixes: Dict[str, str] = field(default_factory=dict)
+class ServiceAppSource:
+    entrypoint: Path
+    mount_prefix: str
+    module_name: str
+    build_app: Callable[[Any], FastAPI]
 
 
 SERVICE_SPECS: Dict[str, Path] = {
@@ -33,67 +56,43 @@ SERVICE_SPECS: Dict[str, Path] = {
 }
 
 
-ROUTE_SOURCES: Dict[str, List[RouteSource]] = {
-    "auth": [
-        RouteSource(ROOT_DIR / "login_jwt" / "app.py", "/auth"),
-        RouteSource(ROOT_DIR / "login_jwt" / "routes" / "auth" / "register_login.py", "/auth/auth"),
-        RouteSource(ROOT_DIR / "login_jwt" / "routes" / "auth" / "token.py", "/auth/auth"),
-        RouteSource(ROOT_DIR / "login_jwt" / "routes" / "auth" / "profile.py", "/auth/auth"),
-    ],
-    "catalog": [
-        RouteSource(ROOT_DIR / "sanity_services" / "app.py", "/catalog"),
-        RouteSource(ROOT_DIR / "sanity_services" / "routes" / "product_routes.py", "/catalog/api/products"),
-        RouteSource(ROOT_DIR / "sanity_services" / "routes" / "product_search_routes.py", "/catalog/api/products"),
-        RouteSource(ROOT_DIR / "sanity_services" / "routes" / "product_special_routes.py", "/catalog/api/products"),
-    ],
-    "cart": [
-        RouteSource(ROOT_DIR / "shooping" / "app.py", "/cart"),
-        RouteSource(ROOT_DIR / "shooping" / "api" / "v1" / "health.py", "/cart/api/v1"),
-        RouteSource(ROOT_DIR / "shooping" / "api" / "v1" / "carts_routes" / "commands.py", "/cart/api/v1"),
-        RouteSource(ROOT_DIR / "shooping" / "api" / "v1" / "carts_routes" / "queries.py", "/cart/api/v1"),
-    ],
-    "orders": [
-        RouteSource(ROOT_DIR / "order-service" / "app.py", "/orders"),
-        RouteSource(
-            ROOT_DIR / "order-service" / "api" / "orders_routes" / "commands.py",
-            "/orders/api/v1/orders",
-        ),
-        RouteSource(
-            ROOT_DIR / "order-service" / "api" / "orders_routes" / "queries.py",
-            "/orders/api/v1/orders",
-        ),
-    ],
-    "payments": [
-        RouteSource(
-            ROOT_DIR / "payment-service" / "app" / "routes" / "payments.py",
-            "/payments/api/payments",
-            {"payment_bp": "/payments/api/payments"},
-        ),
-        RouteSource(
-            ROOT_DIR / "payment-service" / "app" / "routes" / "webhooks.py",
-            "/payments",
-            {
-                "webhook_bp": "/payments/webhooks",
-                "health_bp": "/payments",
-            },
-        ),
-    ],
-    "notifications": [
-        RouteSource(ROOT_DIR / "notification-service" / "app.py", "/notifications"),
-        RouteSource(ROOT_DIR / "notification-service" / "api" / "v1" / "routes_status.py", "/notifications/api/v1"),
-        RouteSource(
-            ROOT_DIR / "notification-service" / "api" / "v1" / "routes_notifications" / "notifications.py",
-            "/notifications/api/v1",
-        ),
-        RouteSource(
-            ROOT_DIR / "notification-service" / "api" / "v1" / "routes_notifications" / "test_notification.py",
-            "/notifications/api/v1",
-        ),
-        RouteSource(
-            ROOT_DIR / "notification-service" / "api" / "v1" / "routes_notifications" / "webhook.py",
-            "/notifications/api/v1",
-        ),
-    ],
+SERVICE_APPS: Dict[str, ServiceAppSource] = {
+    "auth": ServiceAppSource(
+        entrypoint=ROOT_DIR / "login_jwt" / "fastapi_app.py",
+        mount_prefix="/auth",
+        module_name="contract_auth_fastapi_app_module",
+        build_app=lambda module: module.create_app("testing"),
+    ),
+    "catalog": ServiceAppSource(
+        entrypoint=ROOT_DIR / "sanity_services" / "fastapi" / "app.py",
+        mount_prefix="/catalog",
+        module_name="contract_catalog_fastapi_app_module",
+        build_app=lambda module: module.create_app(),
+    ),
+    "cart": ServiceAppSource(
+        entrypoint=ROOT_DIR / "shooping" / "fastapi" / "app.py",
+        mount_prefix="/cart",
+        module_name="contract_cart_fastapi_app_module",
+        build_app=lambda module: module.create_app(),
+    ),
+    "orders": ServiceAppSource(
+        entrypoint=ROOT_DIR / "order-service" / "fastapi" / "app.py",
+        mount_prefix="/orders",
+        module_name="contract_orders_fastapi_app_module",
+        build_app=lambda module: module.create_app(),
+    ),
+    "payments": ServiceAppSource(
+        entrypoint=ROOT_DIR / "payment-service" / "fastapi_app.py",
+        mount_prefix="/payments",
+        module_name="contract_payments_fastapi_app_module",
+        build_app=lambda module: module.create_app(),
+    ),
+    "notifications": ServiceAppSource(
+        entrypoint=ROOT_DIR / "notification-service" / "fastapi" / "app.py",
+        mount_prefix="/notifications",
+        module_name="contract_notifications_fastapi_app_module",
+        build_app=lambda module: module.create_app(),
+    ),
 }
 
 
@@ -127,33 +126,66 @@ FRONTEND_CONTRACT: Set[Tuple[str, str]] = {
     ("GET", "/orders/api/v1/orders/{order_id}/timeline"),
     ("GET", "/orders/api/v1/health"),
     ("POST", "/payments/api/payments/create"),
-    ("POST", "/payments/api/payments/refund")
+    ("POST", "/payments/api/payments/refund"),
 }
 
 
-ROUTE_RE = re.compile(
-    r"@(?P<router>\w+)\.route\(\s*['\"](?P<path>[^'\"]*)['\"]\s*(?:,\s*methods\s*=\s*\[(?P<methods>[^\]]*)\])?",
-    re.MULTILINE,
-)
-METHOD_RE = re.compile(r"['\"]([A-Z]+)['\"]")
-PARAM_RE = re.compile(r"<(?:[^:<>]+:)?([^<>]+)>")
+def _seed_runtime_env() -> None:
+    defaults = {
+        "SECRET_KEY": "test-secret-key-12345678901234567890",
+        "JWT_SECRET_KEY": "test-jwt-secret-key-12345678901234567890",
+        "JWT_SECRET": "test-jwt-secret-key-12345678901234567890",
+        "JWT_ALGORITHM": "HS256",
+        "AUTH_AUTO_CREATE_SCHEMA": "false",
+        "SHOPPING_AUTO_CREATE_SCHEMA": "false",
+        "PAYMENT_AUTO_CREATE_SCHEMA": "false",
+        "NOTIFICATION_AUTO_CREATE_SCHEMA": "false",
+        "MONOLITH_STRICT_STARTUP": "false",
+    }
+    for key, value in defaults.items():
+        os.environ.setdefault(key, value)
 
 
 def _normalize_path(path: str) -> str:
-    path = PARAM_RE.sub(r"{\1}", path)
+    path = re.sub(r"/+", "/", path)
     if not path.startswith("/"):
         path = f"/{path}"
-    path = re.sub(r"/+", "/", path)
     if path != "/" and path.endswith("/"):
         path = path[:-1]
     return path
 
 
-def _join_prefix(prefix: str, route_path: str) -> str:
+def _join_mount(prefix: str, path: str) -> str:
     clean_prefix = _normalize_path(prefix)
-    if route_path in ("", "/"):
+    if path == "/":
         return clean_prefix
-    return _normalize_path(f"{clean_prefix}/{route_path.lstrip('/')}")
+    return _normalize_path(f"{clean_prefix}/{path.lstrip('/')}")
+
+
+def _purge_legacy_modules(service_root: Path) -> None:
+    service_scope = str(service_root.parent)
+    for name in list(sys.modules.keys()):
+        if not any(name == alias or name.startswith(f"{alias}.") for alias in LEGACY_MODULES):
+            continue
+        module = sys.modules.get(name)
+        module_file = getattr(module, "__file__", "") if module is not None else ""
+        if module_file and service_scope not in str(module_file):
+            sys.modules.pop(name, None)
+
+
+def _load_service_app(source: ServiceAppSource):
+    _seed_runtime_env()
+    _purge_legacy_modules(source.entrypoint.parent)
+    sys.modules.pop(source.module_name, None)
+
+    spec = importlib.util.spec_from_file_location(source.module_name, str(source.entrypoint))
+    if spec is None or spec.loader is None:
+        raise AssertionError(f"Cannot load FastAPI entrypoint: {source.entrypoint}")
+
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[source.module_name] = module
+    spec.loader.exec_module(module)
+    return source.build_app(module)
 
 
 def _read_openapi_ops(path: Path) -> Set[Tuple[str, str]]:
@@ -170,28 +202,17 @@ def _read_openapi_ops(path: Path) -> Set[Tuple[str, str]]:
     return ops
 
 
-def _extract_route_ops(source: RouteSource) -> Set[Tuple[str, str]]:
-    content = source.file.read_text(encoding="utf-8")
+def _extract_app_ops(service: str) -> Set[Tuple[str, str]]:
+    source = SERVICE_APPS[service]
+    app = _load_service_app(source)
     ops: Set[Tuple[str, str]] = set()
-    for match in ROUTE_RE.finditer(content):
-        router = match.group("router")
-        route_path = match.group("path") or ""
-        methods_raw = match.group("methods") or ""
-        methods = set(METHOD_RE.findall(methods_raw)) or {"GET"}
-        prefix = source.router_prefixes.get(router, source.default_prefix)
-        full_path = _join_prefix(prefix, route_path)
-        for method in methods:
+    for route in app.routes:
+        if not isinstance(route, APIRoute):
+            continue
+        full_path = _join_mount(source.mount_prefix, route.path)
+        for method in route.methods:
             if method in HTTP_METHODS:
                 ops.add((method, full_path))
-    return ops
-
-
-def _service_route_ops(service: str) -> Set[Tuple[str, str]]:
-    ops: Set[Tuple[str, str]] = set()
-    for source in ROUTE_SOURCES[service]:
-        if not source.file.exists():
-            raise AssertionError(f"Missing route source: {source.file}")
-        ops.update(_extract_route_ops(source))
     return ops
 
 
@@ -216,7 +237,7 @@ def test_openapi_specs_exist_and_use_semver() -> None:
 def test_backend_routes_match_openapi_specs() -> None:
     for service, spec_path in SERVICE_SPECS.items():
         documented_ops = _read_openapi_ops(spec_path)
-        backend_ops = _service_route_ops(service)
+        backend_ops = _extract_app_ops(service)
         undocumented = sorted(backend_ops - documented_ops)
         stale = sorted(documented_ops - backend_ops)
         assert not undocumented, f"{service} has undocumented backend operations: {undocumented}"

@@ -6,33 +6,35 @@ import sys
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 
 SERVICE_ROOT = Path(__file__).resolve().parents[1]
-if str(SERVICE_ROOT) not in sys.path:
-    sys.path.insert(0, str(SERVICE_ROOT))
+ROOT_DIR = SERVICE_ROOT.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 
-from app import create_app
-from core.extensions import db
+from login_jwt.app import create_app
 
 
 @pytest.fixture()
-def app():
+def fastapi_app():
     """Create isolated testing app and database schema."""
-    flask_app = create_app("testing")
-    flask_app.config["TESTING"] = True
-
-    with flask_app.app_context():
-        db.drop_all()
-        db.create_all()
-        yield flask_app
-        db.session.remove()
-        db.drop_all()
+    fastapi_app = create_app("testing")
+    db_manager = fastapi_app.state.db_manager
+    db_manager.drop_all()
+    db_manager.create_all()
+    try:
+        yield fastapi_app
+    finally:
+        db_manager.remove()
+        db_manager.drop_all()
 
 
 @pytest.fixture()
-def client(app):
-    """Flask test client."""
-    return app.test_client()
+def client(fastapi_app):
+    """FastAPI test client."""
+    with TestClient(fastapi_app) as test_client:
+        yield test_client
 
 
 @pytest.fixture()
@@ -66,7 +68,7 @@ def auth_tokens(client, registered_user):
         },
     )
     assert response.status_code == 200
-    payload = response.get_json()
+    payload = response.json() if hasattr(response, "json") else response.get_json()
     assert isinstance(payload, dict)
     return {
         "access_token": payload["access_token"],

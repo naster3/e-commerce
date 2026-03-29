@@ -1,3 +1,4 @@
+import importlib.util
 import sys
 import types
 from pathlib import Path
@@ -5,8 +6,8 @@ from datetime import datetime, timedelta, UTC, time
 from typing import Any, List, Optional
 from uuid import UUID
 
-from flask import Flask
 import jwt
+from fastapi.testclient import TestClient
 
 if "redis" not in sys.modules:
     class _FakeRedisConnection:
@@ -68,11 +69,32 @@ if "pika" not in sys.modules:
     sys.modules["pika"] = fake_pika
 
 SERVICE_ROOT = Path(__file__).resolve().parents[2]
-if str(SERVICE_ROOT) not in sys.path:
-    sys.path.insert(0, str(SERVICE_ROOT))
+ROOT_DIR = SERVICE_ROOT.parent
 
-from api.v1 import routes_notifications  # noqa: E402
+
+def _prioritize_path(path: Path) -> None:
+    path_str = str(path)
+    if path_str in sys.path:
+        sys.path.remove(path_str)
+    sys.path.insert(0, path_str)
+
+
+_prioritize_path(ROOT_DIR)
+_prioritize_path(SERVICE_ROOT)
+
+for name in list(sys.modules.keys()):
+    if not any(
+        name == alias or name.startswith(f"{alias}.")
+        for alias in ("api", "application", "config", "domain", "infrastructure", "routes", "services")
+    ):
+        continue
+    module = sys.modules.get(name)
+    module_file = getattr(module, "__file__", "") if module is not None else ""
+    if module_file and str(SERVICE_ROOT) not in module_file:
+        sys.modules.pop(name, None)
+
 from infrastructure.auth.jwt import jwt_auth  # noqa: E402
+from application.services import notification_service as notification_service_module  # noqa: E402
 from application.services.notification_service import NotificationService  # noqa: E402
 from application.services.preference_service import PreferenceService  # noqa: E402
 from application.services.template_service import TemplateService  # noqa: E402
@@ -81,6 +103,23 @@ from domain.repositories.notification_repo import NotificationRepository  # noqa
 from domain.entities.user_preference import UserPreference  # noqa: E402
 from domain.value_objects.channel import Channel  # noqa: E402
 from domain.value_objects.locale import Locale  # noqa: E402
+
+
+def _load_fastapi_module():
+    module_name = "notification_service_fastapi_app_module"
+    sys.modules.pop(module_name, None)
+    spec = importlib.util.spec_from_file_location(module_name, SERVICE_ROOT / "fastapi" / "app.py")
+    if spec is None or spec.loader is None:
+        raise RuntimeError("Cannot load notification fastapi app module")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[module_name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def _build_fastapi_client():
+    module = _load_fastapi_module()
+    return module, TestClient(module.create_app())
 
 
 class InMemoryNotificationRepo(NotificationRepository):
@@ -196,12 +235,14 @@ class TemplateServiceStub(TemplateService):
         return self.rendered
 
 
-def _configure_jwt(monkeypatch, secret: str = "jwt-test-secret") -> None:
-    monkeypatch.setattr(jwt_auth.auth.config, "jwt_algorithm", "HS256")
-    monkeypatch.setattr(jwt_auth.auth.config, "jwt_secret_key", secret)
+def _configure_jwt(monkeypatch, secret: str = "jwt-test-secret-key-with-min-32-bytes") -> None:
+    active_auth_module = sys.modules.get("infrastructure.auth.jwt")
+    active_jwt_auth = getattr(active_auth_module, "jwt_auth", jwt_auth)
+    monkeypatch.setattr(active_jwt_auth.auth.config, "jwt_algorithm", "HS256")
+    monkeypatch.setattr(active_jwt_auth.auth.config, "jwt_secret_key", secret)
 
 
-def _jwt_headers(secret: str = "jwt-test-secret", user_id: str = "user-123") -> dict[str, str]:
+def _jwt_headers(secret: str = "jwt-test-secret-key-with-min-32-bytes", user_id: str = "user-123") -> dict[str, str]:
     token = jwt.encode(
         {
             "user_id": user_id,
@@ -226,7 +267,7 @@ def test_create_notification_applies_preference_locale_channels_and_contacts(mon
     preference_service = PreferenceServiceStub(preference=preference, allowed_channels={Channel.EMAIL})
     service = NotificationService(notification_repo=repo, preference_service=preference_service)
 
-    monkeypatch.setattr("application.services.notification_service.redis_client.check_dedupe", lambda *_: False)
+    monkeypatch.setattr(notification_service_module.redis_client, "check_dedupe", lambda *_: False)
 
     notification = service.create_notification(
         {
@@ -255,7 +296,7 @@ def test_create_notification_returns_none_when_preference_blocks_all_channels(mo
     preference_service = PreferenceServiceStub(preference=preference, allowed_channels=set())
     service = NotificationService(notification_repo=repo, preference_service=preference_service)
 
-    monkeypatch.setattr("application.services.notification_service.redis_client.check_dedupe", lambda *_: False)
+    monkeypatch.setattr(notification_service_module.redis_client, "check_dedupe", lambda *_: False)
 
     notification = service.create_notification(
         {
@@ -274,7 +315,7 @@ def test_create_notification_returns_none_when_dedupe_exists_in_repo(monkeypatch
     repo = InMemoryNotificationRepo()
     service = NotificationService(notification_repo=repo)
 
-    monkeypatch.setattr("application.services.notification_service.redis_client.check_dedupe", lambda *_: False)
+    monkeypatch.setattr(notification_service_module.redis_client, "check_dedupe", lambda *_: False)
 
     first = service.create_notification(
         {
@@ -371,12 +412,18 @@ def test_send_notification_keeps_sent_status_when_one_channel_fails(monkeypatch)
 
 
 def test_webhook_returns_202_when_notification_is_skipped(monkeypatch):
-    app = Flask(__name__)
-    app.register_blueprint(routes_notifications.bp)
-    client = app.test_client()
+    app_module, client = _build_fastapi_client()
 
-    monkeypatch.setattr(routes_notifications.settings, "ALLOWED_WEBHOOK_KEYS", "orders:key-1")
-    monkeypatch.setattr(routes_notifications.notification_service, "create_notification", lambda *_: None)
+    monkeypatch.setattr(
+        app_module,
+        "get_settings",
+        lambda: types.SimpleNamespace(parse_webhook_keys=lambda: {"orders": "key-1"}),
+    )
+    monkeypatch.setattr(
+        app_module,
+        "get_notification_service",
+        lambda: types.SimpleNamespace(create_notification=lambda *_: None),
+    )
 
     response = client.post(
         "/api/v1/webhooks/orders",
@@ -385,16 +432,18 @@ def test_webhook_returns_202_when_notification_is_skipped(monkeypatch):
     )
 
     assert response.status_code == 202
-    data = response.get_json()
+    data = response.json()
     assert data["status"] == "skipped"
 
 
 def test_webhook_rejects_invalid_api_key(monkeypatch):
-    app = Flask(__name__)
-    app.register_blueprint(routes_notifications.bp)
-    client = app.test_client()
+    app_module, client = _build_fastapi_client()
 
-    monkeypatch.setattr(routes_notifications.settings, "ALLOWED_WEBHOOK_KEYS", "orders:key-1")
+    monkeypatch.setattr(
+        app_module,
+        "get_settings",
+        lambda: types.SimpleNamespace(parse_webhook_keys=lambda: {"orders": "key-1"}),
+    )
 
     response = client.post(
         "/api/v1/webhooks/orders",
@@ -406,9 +455,7 @@ def test_webhook_rejects_invalid_api_key(monkeypatch):
 
 
 def test_list_notifications_returns_400_for_invalid_status(monkeypatch):
-    app = Flask(__name__)
-    app.register_blueprint(routes_notifications.bp)
-    client = app.test_client()
+    _app_module, client = _build_fastapi_client()
 
     _configure_jwt(monkeypatch)
 
@@ -418,15 +465,13 @@ def test_list_notifications_returns_400_for_invalid_status(monkeypatch):
     )
 
     assert response.status_code == 400
-    data = response.get_json()
+    data = response.json()
     assert data["error"] == "Invalid status value"
     assert "pending" in data["valid_statuses"]
 
 
 def test_list_notifications_returns_400_for_invalid_limit(monkeypatch):
-    app = Flask(__name__)
-    app.register_blueprint(routes_notifications.bp)
-    client = app.test_client()
+    _app_module, client = _build_fastapi_client()
 
     _configure_jwt(monkeypatch)
 
@@ -436,14 +481,12 @@ def test_list_notifications_returns_400_for_invalid_limit(monkeypatch):
     )
 
     assert response.status_code == 400
-    data = response.get_json()
+    data = response.json()
     assert data["error"] == "Invalid limit: must be an integer"
 
 
 def test_list_notifications_returns_400_for_negative_offset(monkeypatch):
-    app = Flask(__name__)
-    app.register_blueprint(routes_notifications.bp)
-    client = app.test_client()
+    _app_module, client = _build_fastapi_client()
 
     _configure_jwt(monkeypatch)
 
@@ -453,14 +496,12 @@ def test_list_notifications_returns_400_for_negative_offset(monkeypatch):
     )
 
     assert response.status_code == 400
-    data = response.get_json()
+    data = response.json()
     assert data["error"] == "Invalid offset: must be >= 0"
 
 
 def test_list_notifications_requires_auth_when_missing_credentials(monkeypatch):
-    app = Flask(__name__)
-    app.register_blueprint(routes_notifications.bp)
-    client = app.test_client()
+    _app_module, client = _build_fastapi_client()
 
     monkeypatch.setattr(jwt_auth.auth.config, "api_key", "test-key")
     monkeypatch.setattr(jwt_auth.auth.config, "environment", "production")
@@ -468,29 +509,28 @@ def test_list_notifications_requires_auth_when_missing_credentials(monkeypatch):
     response = client.get("/api/v1/notifications")
 
     assert response.status_code == 401
-    data = response.get_json()
+    data = response.json()
     assert data["error"] == "UNAUTHORIZED"
 
 
 def test_list_notifications_rejects_api_key_for_user_endpoints(monkeypatch):
-    app = Flask(__name__)
-    app.register_blueprint(routes_notifications.bp)
-    client = app.test_client()
+    app_module, client = _build_fastapi_client()
 
-    monkeypatch.setattr(routes_notifications.notification_repo, "find_all", lambda **kwargs: [])
-    monkeypatch.setattr(routes_notifications.notification_repo, "count", lambda **kwargs: 0)
+    monkeypatch.setattr(
+        app_module,
+        "get_notification_repo",
+        lambda: types.SimpleNamespace(find_all=lambda **kwargs: [], count=lambda **kwargs: 0),
+    )
 
     response = client.get("/api/v1/notifications", headers={"X-API-Key": "test-key"})
 
     assert response.status_code == 401
-    data = response.get_json()
+    data = response.json()
     assert data["error"] == "UNAUTHORIZED"
 
 
 def test_list_notifications_rejects_invalid_jwt(monkeypatch):
-    app = Flask(__name__)
-    app.register_blueprint(routes_notifications.bp)
-    client = app.test_client()
+    _app_module, client = _build_fastapi_client()
 
     monkeypatch.setattr(jwt_auth.auth.config, "api_key", "test-key")
     monkeypatch.setattr(jwt_auth.auth.config, "environment", "production")
@@ -501,18 +541,19 @@ def test_list_notifications_rejects_invalid_jwt(monkeypatch):
     )
 
     assert response.status_code == 401
-    data = response.get_json()
+    data = response.json()
     assert data["error"] == "UNAUTHORIZED"
 
 
 def test_list_notifications_allows_valid_jwt(monkeypatch):
-    app = Flask(__name__)
-    app.register_blueprint(routes_notifications.bp)
-    client = app.test_client()
+    app_module, client = _build_fastapi_client()
 
     _configure_jwt(monkeypatch)
-    monkeypatch.setattr(routes_notifications.notification_repo, "find_all", lambda **kwargs: [])
-    monkeypatch.setattr(routes_notifications.notification_repo, "count", lambda **kwargs: 0)
+    monkeypatch.setattr(
+        app_module,
+        "get_notification_repo",
+        lambda: types.SimpleNamespace(find_all=lambda **kwargs: [], count=lambda **kwargs: 0),
+    )
 
     response = client.get(
         "/api/v1/notifications",
@@ -520,5 +561,5 @@ def test_list_notifications_allows_valid_jwt(monkeypatch):
     )
 
     assert response.status_code == 200
-    data = response.get_json()
+    data = response.json()
     assert data["total"] == 0

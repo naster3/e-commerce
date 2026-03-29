@@ -15,6 +15,23 @@ from shared.security.secrets import get_secret, get_secret_strict
 
 load_dotenv()
 
+DEFAULT_CORS_ORIGINS = ",".join(
+    [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:4173",
+        "http://127.0.0.1:4173",
+    ]
+)
+
+
+def _app_env(default: str = "development") -> str:
+    return (
+        os.getenv("APP_ENV")
+        or os.getenv("ENVIRONMENT")
+        or default
+    )
+
 
 class Config:
     """Base config."""
@@ -25,13 +42,13 @@ class Config:
 
     DATABASE_URL = os.getenv(
         "DATABASE_URL",
-        _POSTGRES_DEFAULT_URL if os.getenv("FLASK_ENV", "development") == "production" else _SQLITE_DEV_URL,
+        _POSTGRES_DEFAULT_URL if _app_env("development") == "production" else _SQLITE_DEV_URL,
     )
 
     JWT_SECRET = get_secret_strict(
         "JWT_SECRET",
         default_dev=get_secret("JWT_SECRET_KEY", default="dev-secret-key-change-in-production"),
-        environment=os.getenv("FLASK_ENV", "development"),
+        environment=_app_env("development"),
     )
     JWT_ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
     API_KEY = get_secret("API_KEY", default="")
@@ -42,10 +59,10 @@ class Config:
     API_TITLE = "Order Service API"
     API_DESCRIPTION = "API para gestion de ordenes de e-commerce"
 
-    DEBUG = os.getenv("FLASK_DEBUG", "False").lower() == "true"
-    HOST = os.getenv("FLASK_HOST", "0.0.0.0")
-    PORT = int(os.getenv("FLASK_PORT", "5002"))
-    CORS_ORIGINS = os.getenv("CORS_ORIGINS", "http://localhost:5173/order").split(",")
+    DEBUG = os.getenv("APP_DEBUG", os.getenv("DEBUG", "False")).lower() == "true"
+    HOST = os.getenv("APP_HOST", os.getenv("HOST", "0.0.0.0"))
+    PORT = int(os.getenv("APP_PORT", os.getenv("PORT", "5002")))
+    CORS_ORIGINS = os.getenv("CORS_ORIGINS", DEFAULT_CORS_ORIGINS).split(",")
 
 
 class DevelopmentConfig(Config):
@@ -65,5 +82,5 @@ config_by_name = {
 
 def get_config():
     """Get config class by environment."""
-    env = os.getenv("FLASK_ENV", "development")
+    env = _app_env("development")
     return config_by_name.get(env, DevelopmentConfig)

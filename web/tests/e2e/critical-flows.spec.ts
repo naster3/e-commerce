@@ -1,10 +1,6 @@
 import { expect, test } from '@playwright/test';
 
 const GUEST_CART_KEY = 'naster_guest_cart_v1';
-const ACCESS_TOKEN_KEY = 'access_token';
-const AUTH_TOKEN_KEY = 'auth_token';
-const REFRESH_TOKEN_KEY = 'refresh_token';
-const USER_KEY = 'user';
 
 const seedGuestCart = [
   {
@@ -18,31 +14,6 @@ const seedGuestCart = [
     metadata: {},
   },
 ];
-
-test.beforeEach(async ({ page }) => {
-  await page.addInitScript(
-    ({
-      guestKey,
-      accessTokenKey,
-      authTokenKey,
-      refreshTokenKey,
-      userKey,
-    }) => {
-      window.localStorage.removeItem(guestKey);
-      window.localStorage.removeItem(accessTokenKey);
-      window.localStorage.removeItem(authTokenKey);
-      window.localStorage.removeItem(refreshTokenKey);
-      window.localStorage.removeItem(userKey);
-    },
-    {
-      guestKey: GUEST_CART_KEY,
-      accessTokenKey: ACCESS_TOKEN_KEY,
-      authTokenKey: AUTH_TOKEN_KEY,
-      refreshTokenKey: REFRESH_TOKEN_KEY,
-      userKey: USER_KEY,
-    }
-  );
-});
 
 test('home -> catalogo navigation works', async ({ page }) => {
   await page.goto('/');
@@ -59,6 +30,35 @@ test('commerce protected route redirects to login when no session', async ({ pag
   await page.goto('/commerce/orders');
   await expect(page).toHaveURL(/\/commerce\/login$/);
   await expect(page.getByRole('heading', { name: /iniciar sesi/i })).toBeVisible();
+});
+
+test('user can register, login, and view profile', async ({ page }) => {
+  const stamp = Date.now();
+  const email = `playwright-${stamp}@example.com`;
+  const username = `playwright${stamp}`;
+  const password = 'ChangeMe123!';
+
+  await page.goto('/commerce/login');
+  await expect(page.getByRole('heading', { name: /iniciar sesi/i })).toBeVisible();
+
+  await page.getByRole('button', { name: /^Register$/i }).click();
+  await page.getByPlaceholder('Username').fill(username);
+  await page.getByPlaceholder('Nombre').fill('Playwright');
+  await page.getByPlaceholder('Apellido').fill('User');
+  await page.getByPlaceholder('Email').fill(email);
+  await page.getByPlaceholder('Password', { exact: true }).fill(password);
+  await page.getByPlaceholder('Confirm Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: /crear cuenta/i }).click();
+
+  await expect(page.getByText(/registro exitoso/i)).toBeVisible();
+
+  await page.getByPlaceholder('Email').fill(email);
+  await page.getByPlaceholder('Password', { exact: true }).fill(password);
+  await page.getByRole('button', { name: /entrar/i }).click();
+
+  await expect(page).toHaveURL(/\/commerce\/profile$/);
+  await expect(page.getByRole('button', { name: /cerrar sesi/i })).toBeVisible();
+  await expect(page.getByText(email)).toBeVisible();
 });
 
 test('guest checkout validates and confirms order', async ({ page }) => {

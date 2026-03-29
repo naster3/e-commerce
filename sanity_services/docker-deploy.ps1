@@ -1,346 +1,230 @@
 param(
-    [Parameter(Position=0)]
-    [string]$Command = 'help',
-    
-    [Parameter(Position=1)]
-    [string]$Service = ''
+    [Parameter(Position = 0)]
+    [string]$Command = "help",
+
+    [Parameter(Position = 1)]
+    [string]$Service = ""
 )
 
-function Print-Success {
+function Write-Success {
     param([string]$Message)
-    Write-Host '[✓] ' -ForegroundColor Green -NoNewline
+    Write-Host "[OK] " -ForegroundColor Green -NoNewline
     Write-Host $Message
 }
 
-function Print-Error {
+function Write-ErrorMessage {
     param([string]$Message)
-    Write-Host '[✗] ' -ForegroundColor Red -NoNewline
+    Write-Host "[ERROR] " -ForegroundColor Red -NoNewline
     Write-Host $Message
 }
 
-function Print-Info {
+function Write-Info {
     param([string]$Message)
-    Write-Host '[ℹ] ' -ForegroundColor Cyan -NoNewline
+    Write-Host "[INFO] " -ForegroundColor Cyan -NoNewline
     Write-Host $Message
 }
 
-function Print-Warning {
+function Write-WarningMessage {
     param([string]$Message)
-    Write-Host '[⚠] ' -ForegroundColor Yellow -NoNewline
+    Write-Host "[WARN] " -ForegroundColor Yellow -NoNewline
     Write-Host $Message
 }
 
-function Print-Header {
-    Write-Host ''
-    Write-Host '╔══════════════════════════════════════════════════════╗' -ForegroundColor Blue
-    Write-Host '║   Flask Sanity CMS - Docker Deployment Script      ║' -ForegroundColor Blue
-    Write-Host '╚══════════════════════════════════════════════════════╝' -ForegroundColor Blue
-    Write-Host ''
+function Write-Header {
+    Write-Host ""
+    Write-Host "====================================================" -ForegroundColor Blue
+    Write-Host "Sanity Catalog Service - Docker helper" -ForegroundColor Blue
+    Write-Host "====================================================" -ForegroundColor Blue
+    Write-Host ""
 }
 
-function Check-Docker {
+function Invoke-Compose {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string[]]$Args
+    )
+
+    & docker compose @Args
+    if ($LASTEXITCODE -ne 0) {
+        & docker-compose @Args
+    }
+    return $LASTEXITCODE
+}
+
+function Test-DockerTools {
     try {
         $null = docker --version 2>&1
-        $dockerComposeVersion = docker compose version 2>&1
-        if (-not $dockerComposeVersion) {
-            $null = docker-compose --version 2>&1
-        }
-        Print-Success 'Docker y Docker Compose están instalados'
+        $null = docker compose version 2>&1
+        Write-Success "Docker y docker compose estan disponibles"
         return $true
     } catch {
-        Print-Error 'Docker o Docker Compose no están instalados'
-        Print-Info 'Descarga Docker Desktop: https://www.docker.com/products/docker-desktop'
+        Write-ErrorMessage "Docker o docker compose no estan disponibles"
         return $false
     }
 }
 
-function Check-Env {
-    if (-not (Test-Path '.env')) {
-        if (Test-Path '.env.example') {
-            Print-Warning 'Archivo .env no encontrado, copiando desde .env.example'
-            Copy-Item '.env.example' '.env' -Force
-            Print-Warning '⚠️  IMPORTANTE: Edita el archivo .env con tus credenciales antes de continuar'
-            Print-Info 'Presiona Enter después de configurar el archivo .env...'
-            Read-Host
-        } else {
-            Print-Error 'Archivo .env no encontrado'
-            Print-Info 'Crea un archivo .env con las variables necesarias'
-            return $false
-        }
+function Test-EnvFile {
+    if (Test-Path ".env") {
+        Write-Success "Archivo .env encontrado"
+        return $true
     }
-    Print-Success 'Variables de entorno configuradas'
-    return $true
+
+    if (Test-Path ".env.example") {
+        Copy-Item ".env.example" ".env" -Force
+        Write-WarningMessage "Se creo .env desde .env.example. Revisa SANITY_PROJECT_ID y SANITY_TOKEN antes de arrancar."
+        return $true
+    }
+
+    Write-ErrorMessage "No existe .env ni .env.example"
+    return $false
 }
 
-function Create-Directories {
-    Print-Info 'Creando directorios necesarios...'
-    $dirs = @('logs')
-    foreach ($dir in $dirs) {
-        if (-not (Test-Path $dir)) {
-            New-Item -ItemType Directory -Path $dir -Force | Out-Null
-        }
+function Ensure-Directories {
+    if (-not (Test-Path "logs")) {
+        New-Item -ItemType Directory -Path "logs" -Force | Out-Null
     }
-    Print-Success 'Directorios creados correctamente'
+    Write-Success "Directorios locales listos"
 }
 
 function Build-Images {
-    Print-Info 'Construyendo imágenes Docker...'
-    
-    try {
-        docker compose build --no-cache 2>&1 | Out-Null
-        if ($LASTEXITCODE -ne 0) {
-            docker-compose build --no-cache
-        }
-    } catch {
-        docker-compose build --no-cache
-    }
-    
-    if ($LASTEXITCODE -eq 0) {
-        Print-Success 'Imágenes construidas exitosamente'
-    } else {
-        Print-Error 'Error construyendo imágenes'
+    Write-Info "Construyendo imagenes"
+    Invoke-Compose -Args @("build", "--no-cache")
+    if ($LASTEXITCODE -ne 0) {
+        Write-ErrorMessage "Fallo la construccion de imagenes"
         exit 1
     }
+    Write-Success "Imagenes construidas"
 }
 
 function Start-Services {
-    Print-Info 'Iniciando servicios...'
-    
-    try {
-        docker compose up -d 2>&1 | Out-Null
-        if ($LASTEXITCODE -ne 0) {
-            docker-compose up -d
-        }
-    } catch {
-        docker-compose up -d
-    }
-    
-    if ($LASTEXITCODE -eq 0) {
-        Print-Info 'Esperando que los servicios estén listos...'
-        Start-Sleep -Seconds 5
-        
-        Print-Success 'Servicios iniciados correctamente'
-        Write-Host ''
-        Print-Info '🚀 Servicios disponibles:'
-        Print-Info '   - Flask API: http://localhost:5001'
-        Print-Info '   - Health Check: http://localhost:5001/api/products/health'
-        Print-Info '   - Products: http://localhost:5001/api/products'
-    } else {
-        Print-Error 'Error iniciando servicios'
-        Show-Status
+    Write-Info "Iniciando servicios"
+    Invoke-Compose -Args @("up", "-d")
+    if ($LASTEXITCODE -ne 0) {
+        Write-ErrorMessage "No se pudieron iniciar los servicios"
         exit 1
     }
+
+    Start-Sleep -Seconds 4
+    Write-Success "Servicios iniciados"
+    Write-Info "Catalog API: http://localhost:5001"
+    Write-Info "Health: http://localhost:5001/health"
+    Write-Info "Products: http://localhost:5001/api/products"
+    Write-Info "Docs: http://localhost:5001/docs"
 }
 
 function Stop-Services {
-    Print-Info 'Deteniendo servicios...'
-    
-    try {
-        docker compose down 2>&1 | Out-Null
-        if ($LASTEXITCODE -ne 0) {
-            docker-compose down
-        }
-    } catch {
-        docker-compose down
+    Write-Info "Deteniendo servicios"
+    Invoke-Compose -Args @("down")
+    if ($LASTEXITCODE -ne 0) {
+        Write-ErrorMessage "Fallo al detener servicios"
+        exit 1
     }
-    
-    if ($LASTEXITCODE -eq 0) {
-        Print-Success 'Servicios detenidos correctamente'
-    } else {
-        Print-Error 'Error deteniendo servicios'
-    }
+    Write-Success "Servicios detenidos"
 }
 
 function Restart-Services {
-    Print-Info 'Reiniciando servicios...'
     Stop-Services
     Start-Sleep -Seconds 2
     Start-Services
 }
 
 function Show-Logs {
-    param([string]$ServiceName = '')
-    
-    if ($ServiceName -eq '') {
-        try {
-            docker compose logs -f 2>&1
-            if ($LASTEXITCODE -ne 0) {
-                docker-compose logs -f
-            }
-        } catch {
-            docker-compose logs -f
-        }
-    } else {
-        try {
-            docker compose logs -f $ServiceName 2>&1
-            if ($LASTEXITCODE -ne 0) {
-                docker-compose logs -f $ServiceName
-            }
-        } catch {
-            docker-compose logs -f $ServiceName
-        }
+    if ([string]::IsNullOrWhiteSpace($Service)) {
+        Invoke-Compose -Args @("logs", "-f")
+        return
     }
+    Invoke-Compose -Args @("logs", "-f", $Service)
 }
 
 function Show-Status {
-    Print-Info 'Estado de los servicios:'
-    
+    Write-Info "Estado de contenedores"
+    Invoke-Compose -Args @("ps")
+    Write-Host ""
     try {
-        docker compose ps 2>&1
-        if ($LASTEXITCODE -ne 0) {
-            docker-compose ps
-        }
-    } catch {
-        docker-compose ps
-    }
-    
-    Write-Host ''
-    Print-Info 'Verificando health checks...'
-    
-    try {
-        $response = Invoke-WebRequest -Uri 'http://localhost:5001/api/products/health' -UseBasicParsing -TimeoutSec 3 -ErrorAction Stop
+        $response = Invoke-WebRequest -Uri "http://localhost:5001/health" -UseBasicParsing -TimeoutSec 3 -ErrorAction Stop
         if ($response.StatusCode -eq 200) {
-            Print-Success 'Flask Service: Healthy ✓'
+            Write-Success "Health check del catalogo OK"
         }
     } catch {
-        Print-Error 'Flask Service: Unhealthy ✗'
+        Write-ErrorMessage "Health check del catalogo fallo"
     }
 }
 
 function Clean-All {
-    Print-Warning '⚠️  Esto eliminará todos los contenedores, volúmenes y datos.'
-    $confirmation = Read-Host '¿Estás seguro? (y/N)'
-    
-    if ($confirmation -eq 'y' -or $confirmation -eq 'Y') {
-        Print-Info 'Limpiando...'
-        
-        try {
-            docker compose down -v 2>&1 | Out-Null
-            if ($LASTEXITCODE -ne 0) {
-                docker-compose down -v
-            }
-        } catch {
-            docker-compose down -v
-        }
-        
-        docker system prune -f
-        Print-Success 'Limpieza completada'
-    } else {
-        Print-Info 'Operación cancelada'
+    Write-WarningMessage "Esto eliminara contenedores y volumenes del compose local"
+    $confirmation = Read-Host "Confirma con y para continuar"
+    if ($confirmation -ne "y" -and $confirmation -ne "Y") {
+        Write-Info "Operacion cancelada"
+        return
     }
-}
 
-function Deploy-Production {
-    Print-Info '🚀 Iniciando deployment a producción...'
-    Write-Host ''
-    
-    if (-not (Check-Docker)) { exit 1 }
-    if (-not (Check-Env)) { exit 1 }
-    Create-Directories
-    
-    Print-Info 'Paso 1/4: Construyendo imágenes...'
-    Build-Images
-    
-    Print-Info 'Paso 2/4: Deteniendo servicios antiguos...'
-    try {
-        docker compose down 2>&1 | Out-Null
-        if ($LASTEXITCODE -ne 0) {
-            docker-compose down 2>&1 | Out-Null
-        }
-    } catch {
+    Invoke-Compose -Args @("down", "-v")
+    if ($LASTEXITCODE -ne 0) {
+        Write-ErrorMessage "Fallo la limpieza"
+        exit 1
     }
-    
-    Print-Info 'Paso 3/4: Iniciando nuevos servicios...'
-    Start-Services
-    
-    Print-Info 'Paso 4/4: Verificando servicios...'
-    Start-Sleep -Seconds 5
-    Show-Status
-    
-    Write-Host ''
-    Print-Success '✨ Deployment completado exitosamente!'
+
+    Write-Success "Limpieza completada"
 }
 
 function Run-Tests {
-    Print-Info 'Ejecutando tests...'
-    
-    if (-not (Test-Path 'tests\test_api.py')) {
-        Print-Warning 'No se encontraron tests en tests\test_api.py'
-        return
-    }
-    
-    try {
-        docker compose exec flask-sanity-api pytest tests/ -v 2>&1
-        if ($LASTEXITCODE -ne 0) {
-            docker-compose exec flask-sanity-api pytest tests/ -v
-        }
-    } catch {
-        docker-compose exec flask-sanity-api pytest tests/ -v
-    }
-    
-    if ($LASTEXITCODE -eq 0) {
-        Print-Success 'Tests ejecutados exitosamente'
-    } else {
-        Print-Error 'Algunos tests fallaron'
+    Write-Info "Ejecutando tests del servicio"
+    Invoke-Compose -Args @("exec", "catalog-api", "pytest", "tests", "-v")
+    if ($LASTEXITCODE -ne 0) {
+        Write-ErrorMessage "Los tests fallaron"
         exit 1
     }
+    Write-Success "Tests ejecutados correctamente"
 }
 
 function Show-Help {
-    Print-Info 'Uso: .\docker-deploy.ps1 comando [servicio]'
-    Write-Host ''
-    Write-Host 'Comandos disponibles:' -ForegroundColor Yellow
-    Write-Host '  build   - Construir las imágenes Docker'
-    Write-Host '  start   - Iniciar todos los servicios'
-    Write-Host '  stop    - Detener todos los servicios'
-    Write-Host '  restart - Reiniciar todos los servicios'
-    Write-Host '  logs    - Ver logs en tiempo real (logs [servicio])'
-    Write-Host '  status  - Ver estado de los servicios'
-    Write-Host '  clean   - Limpiar todo (incluye volúmenes)'
-    Write-Host '  deploy  - Deployment completo a producción'
-    Write-Host '  test    - Ejecutar tests'
-    Write-Host ''
-    Write-Host 'Ejemplos:' -ForegroundColor Cyan
-    Write-Host '  .\docker-deploy.ps1 build'
-    Write-Host '  .\docker-deploy.ps1 deploy'
-    Write-Host '  .\docker-deploy.ps1 logs flask-sanity-api'
-    Write-Host '  .\docker-deploy.ps1 status'
+    Write-Info "Uso: .\\docker-deploy.ps1 comando [servicio]"
+    Write-Host ""
+    Write-Host "Comandos:"
+    Write-Host "  build    Construye imagenes"
+    Write-Host "  start    Inicia servicios"
+    Write-Host "  stop     Detiene servicios"
+    Write-Host "  restart  Reinicia servicios"
+    Write-Host "  logs     Muestra logs (opcional: logs catalog-api)"
+    Write-Host "  status   Muestra estado y health"
+    Write-Host "  clean    Elimina contenedores y volumenes"
+    Write-Host "  test     Ejecuta tests dentro del contenedor"
+    Write-Host ""
 }
 
-Print-Header
+Write-Header
 
 switch ($Command.ToLower()) {
-    'build' {
-        if (-not (Check-Docker)) { exit 1 }
-        if (-not (Check-Env)) { exit 1 }
+    "build" {
+        if (-not (Test-DockerTools)) { exit 1 }
+        if (-not (Test-EnvFile)) { exit 1 }
+        Ensure-Directories
         Build-Images
     }
-    'start' {
-        if (-not (Check-Docker)) { exit 1 }
-        if (-not (Check-Env)) { exit 1 }
-        Create-Directories
+    "start" {
+        if (-not (Test-DockerTools)) { exit 1 }
+        if (-not (Test-EnvFile)) { exit 1 }
+        Ensure-Directories
         Start-Services
     }
-    'stop' {
+    "stop" {
         Stop-Services
     }
-    'restart' {
-        if (-not (Check-Docker)) { exit 1 }
+    "restart" {
+        if (-not (Test-DockerTools)) { exit 1 }
         Restart-Services
     }
-    'logs' {
-        Show-Logs -ServiceName $Service
+    "logs" {
+        Show-Logs
     }
-    'status' {
+    "status" {
         Show-Status
     }
-    'clean' {
+    "clean" {
         Clean-All
     }
-    'deploy' {
-        Deploy-Production
-    }
-    'test' {
+    "test" {
+        if (-not (Test-DockerTools)) { exit 1 }
         Run-Tests
     }
     default {
@@ -348,4 +232,4 @@ switch ($Command.ToLower()) {
     }
 }
 
-Write-Host ''
+Write-Host ""

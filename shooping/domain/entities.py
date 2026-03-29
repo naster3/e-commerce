@@ -9,7 +9,7 @@ from enum import Enum
 from typing import List, Optional
 from uuid import UUID, uuid4
 
-from domain.exceptions import (
+from .exceptions import (
     CurrencyMismatchException,
     InvalidQuantityException,
     MaxQuantityExceededException,

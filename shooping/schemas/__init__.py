@@ -2,7 +2,7 @@
 """
 Schemas de validación.
 """
-from schemas.cart_schemas import (
+from .cart_schemas import (
     CartCreateSchema,
     CartItemCreateSchema,
     CartItemResponseSchema,

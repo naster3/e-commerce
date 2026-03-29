@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AxiosError } from 'axios';
-import { AUTH_BASE_URL } from '../shared/config';
 import {
   clearAuthSession,
   getAccessToken,
@@ -60,7 +59,7 @@ const UserProfile = () => {
         return;
       }
 
-      const response = await apiClient.get<MeResponse>(`${AUTH_BASE_URL}/me`);
+      const response = await apiClient.get<MeResponse>('/auth/me');
       setUser(response.data.user || null);
       setError(null);
     } catch (err: unknown) {
@@ -87,7 +86,7 @@ const UserProfile = () => {
 
     try {
       const refreshToken = getRefreshToken();
-      await apiClient.post(`${AUTH_BASE_URL}/logout`, { refresh_token: refreshToken });
+      await apiClient.post('/auth/logout', { refresh_token: refreshToken });
     } catch (err: unknown) {
       console.error('Logout error:', err);
     } finally {

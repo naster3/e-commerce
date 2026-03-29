@@ -4,7 +4,7 @@ from __future__ import annotations
 
 
 def _json(response) -> dict:
-    data = response.get_json()
+    data = response.json() if hasattr(response, "json") else response.get_json()
     assert isinstance(data, dict)
     return data
 
@@ -20,8 +20,8 @@ def test_me_requires_authorization_header(client):
 def test_register_rejects_non_object_json(client):
     response = client.post(
         "/auth/register",
-        data='["not-an-object"]',
-        content_type="application/json",
+        content='["not-an-object"]',
+        headers={"Content-Type": "application/json"},
     )
 
     assert response.status_code == 400

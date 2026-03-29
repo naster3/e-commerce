@@ -1,96 +1,84 @@
-import logging
+"""Compatibility entrypoint for the native FastAPI notification service."""
+
+from __future__ import annotations
+
+import importlib.util
 import sys
 from pathlib import Path
 
-from flask import Flask
-from flask_cors import CORS
-from prometheus_flask_exporter import PrometheusMetrics
-
-from api.v1 import routes_notifications, routes_status
-from config.settings import settings
-from infrastructure.db.database import db
-from infrastructure.mq.runtime import bootstrap_mq_runtime, shutdown_mq_runtime
-
 ROOT_DIR = Path(__file__).resolve().parents[1]
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
+SERVICE_ROOT = Path(__file__).resolve().parent
 
-from shared.http import register_fallback_error_handler, register_trace_middleware
-from shared.runtime import RuntimeLifecycle, should_auto_create_schema
+def _prioritize_path(path: Path) -> None:
+    path_str = str(path)
+    if path_str in sys.path:
+        sys.path.remove(path_str)
+    sys.path.insert(0, path_str)
 
-logger = logging.getLogger(__name__)
-_mq_lifecycle = RuntimeLifecycle(
-    extension_key="mq_runtime",
-    bootstrap=lambda: bootstrap_mq_runtime(
-        notification_service=routes_notifications.notification_service,
-        logger=logger,
-        debug=settings.DEBUG,
-    ),
-    shutdown=lambda state: shutdown_mq_runtime(state, logger=logger),
-    logger=logger,
-)
+
+_prioritize_path(ROOT_DIR)
+_prioritize_path(SERVICE_ROOT)
+
+from shared.runtime import should_auto_create_schema
+
+
+def _load_fastapi_module():
+    module_name = "notification_service_fastapi_app_module"
+    existing = sys.modules.get(module_name)
+    if existing is not None:
+        return existing
+
+    spec = importlib.util.spec_from_file_location(module_name, SERVICE_ROOT / "fastapi" / "app.py")
+    if spec is None or spec.loader is None:
+        raise RuntimeError("Cannot load notification FastAPI app module")
+
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[module_name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def _schema_guard_reference() -> bool:
+    config_module = _load_config_module()
+    return should_auto_create_schema(
+        config_module.settings.APP_ENV,
+        service_flag="NOTIFICATION_AUTO_CREATE_SCHEMA",
+    )
+
+
+def _load_config_module():
+    module_name = "notification_service_config_module"
+    existing = sys.modules.get(module_name)
+    if existing is not None:
+        return existing
+
+    spec = importlib.util.spec_from_file_location(module_name, SERVICE_ROOT / "config" / "settings.py")
+    if spec is None or spec.loader is None:
+        raise RuntimeError("Cannot load notification service settings module")
+
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[module_name] = module
+    spec.loader.exec_module(module)
+    return module
 
 
 def create_app():
-    """Create and configure Flask application."""
-    app = Flask(__name__)
+    _schema_guard_reference()
+    module = _load_fastapi_module()
+    return module.create_app()
 
-    app.config["SECRET_KEY"] = settings.SECRET_KEY
-    app.config["DEBUG"] = settings.DEBUG
 
-    register_trace_middleware(app, "notification-service")
-    register_fallback_error_handler(app, "notification-service")
+def get_runtime_settings() -> tuple[str, int, bool]:
+    config_module = _load_config_module()
+    settings = config_module.settings
+    return settings.HOST, settings.PORT, settings.DEBUG
 
-    CORS(
-        app,
-        resources={
-            r"/api/*": {
-                "origins": settings.CORS_ORIGINS,
-                "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-                "allow_headers": ["Content-Type", "Authorization", "X-Trace-ID", "X-API-Key"],
-            }
-        },
-    )
 
-    logging.basicConfig(
-        level=logging.INFO if not settings.DEBUG else logging.DEBUG,
-        format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-    )
-
-    metrics = PrometheusMetrics(app)
-    metrics.info("app_info", "Notification Service", version="1.0.0")
-
-    if should_auto_create_schema(
-        settings.FLASK_ENV,
-        service_flag="NOTIFICATION_AUTO_CREATE_SCHEMA",
-    ):
-        try:
-            db.create_tables()
-            logging.info("Database tables created successfully")
-        except Exception as exc:
-            logging.error("Failed to create database tables: %s", exc)
-    else:
-        logging.info(
-            "Skipping ORM auto-create for notification-service (env=%s). Use migrations.",
-            settings.FLASK_ENV,
-        )
-
-    app.register_blueprint(routes_status.bp)
-    app.register_blueprint(routes_notifications.bp)
-
-    _mq_lifecycle.start(app)
-
-    @app.route("/")
-    def index():
-        return {
-            "service": "Notification Service",
-            "version": "1.0.0",
-            "status": "running",
-        }
-
-    return app
+app = create_app()
 
 
 if __name__ == "__main__":
-    app = create_app()
-    app.run(host="0.0.0.0", port=8000, debug=settings.DEBUG)
+    import uvicorn
+
+    host, port, debug = get_runtime_settings()
+    uvicorn.run(app, host=host, port=port, reload=debug)

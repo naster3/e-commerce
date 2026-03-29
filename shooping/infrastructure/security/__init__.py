@@ -3,7 +3,6 @@
 from .auth import (
     generate_jwt,
     get_trace_id,
-    require_auth,
     verify_api_key,
     verify_jwt,
 )
@@ -13,6 +12,4 @@ __all__ = [
     "verify_jwt",
     "verify_api_key",
     "get_trace_id",
-    "require_auth",
 ]
-

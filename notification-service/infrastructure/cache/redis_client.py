@@ -1,7 +1,11 @@
 import redis
 import json
 from typing import Optional, Any
+import logging
 from config.settings import settings
+
+
+logger = logging.getLogger(__name__)
 
 
 class RedisClient:
@@ -20,7 +24,7 @@ class RedisClient:
                 value = json.dumps(value)
             return bool(self.client.setex(key, ttl, value))
         except Exception as e:
-            print(f"Redis set error: {e}")
+            logger.warning("Redis set error: %s", e)
             return False
     
     def get(self, key: str) -> Optional[Any]:
@@ -39,7 +43,7 @@ class RedisClient:
             # Defensive fallback for redis-py generic response types.
             return value
         except Exception as e:
-            print(f"Redis get error: {e}")
+            logger.warning("Redis get error: %s", e)
             return None
     
     def exists(self, key: str) -> bool:
@@ -47,7 +51,7 @@ class RedisClient:
         try:
             return bool(self.client.exists(key))
         except Exception as e:
-            print(f"Redis exists error: {e}")
+            logger.warning("Redis exists error: %s", e)
             return False
     
     def delete(self, key: str) -> bool:
@@ -55,7 +59,7 @@ class RedisClient:
         try:
             return bool(self.client.delete(key))
         except Exception as e:
-            print(f"Redis delete error: {e}")
+            logger.warning("Redis delete error: %s", e)
             return False
     
     def increment(self, key: str) -> int:
@@ -68,7 +72,7 @@ class RedisClient:
                 return int(result)
             return 0
         except Exception as e:
-            print(f"Redis increment error: {e}")
+            logger.warning("Redis increment error: %s", e)
             return 0
     
     def set_rate_limit(self, key: str, limit: int, window: int = 60) -> bool:
@@ -93,7 +97,7 @@ class RedisClient:
             self.client.incr(key)
             return True
         except Exception as e:
-            print(f"Redis rate limit error: {e}")
+            logger.warning("Redis rate limit error: %s", e)
             return True  # Fail open
     
     def check_dedupe(self, dedupe_key: str, ttl: Optional[int] = None) -> bool:

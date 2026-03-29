@@ -2,45 +2,41 @@
 
 from __future__ import annotations
 
-import json
 from uuid import uuid4
 
-from domain.events import CartUpdated
-from infrastructure.message_bus import message_bus
+from shooping.domain.events import CartUpdated
+from shooping.infrastructure.message_bus import message_bus
 
 
 def test_protected_endpoints_require_auth(client):
     response = client.post(
         "/api/v1/carts",
-        data=json.dumps({"currency": "DOP"}),
-        content_type="application/json",
+        json={"currency": "DOP"},
     )
     assert response.status_code == 401
-    body = response.get_json()
+    body = response.json()
     assert body["error"] == "UNAUTHORIZED"
 
 
 def test_malformed_json_returns_400(client, auth_headers):
     response = client.post(
         "/api/v1/carts",
-        data='{"currency":',
-        content_type="application/json",
-        headers=auth_headers,
+        content='{"currency":',
+        headers={"Content-Type": "application/json", **auth_headers},
     )
     assert response.status_code == 400
-    body = response.get_json()
+    body = response.json()
     assert body["code"] == "INVALID_INPUT"
 
 
 def test_non_object_json_returns_400(client, auth_headers):
     response = client.post(
         "/api/v1/carts",
-        data='["not-an-object"]',
-        content_type="application/json",
-        headers=auth_headers,
+        content='["not-an-object"]',
+        headers={"Content-Type": "application/json", **auth_headers},
     )
     assert response.status_code == 400
-    body = response.get_json()
+    body = response.json()
     assert body["code"] == "INVALID_INPUT"
 
 
@@ -55,22 +51,17 @@ def test_message_bus_handlers_no_import_error(caplog):
 def test_add_item_uses_cart_currency(client, auth_headers):
     create = client.post(
         "/api/v1/carts",
-        data=json.dumps({"currency": "USD"}),
-        content_type="application/json",
+        json={"currency": "USD"},
         headers=auth_headers,
     )
-    cart_id = create.get_json()["id"]
+    cart_id = create.json()["id"]
 
     add = client.post(
         f"/api/v1/carts/{cart_id}/items",
-        data=json.dumps(
-            {"sku": "SKU-USD-1", "name": "USD item", "qty": 1, "unit_price": "10.00"}
-        ),
-        content_type="application/json",
+        json={"sku": "SKU-USD-1", "name": "USD item", "qty": 1, "unit_price": "10.00"},
         headers=auth_headers,
     )
     assert add.status_code == 200
-    body = add.get_json()
+    body = add.json()
     assert body["currency"] == "USD"
     assert body["items"][0]["unit_price"]["currency"] == "USD"
-

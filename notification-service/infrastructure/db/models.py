@@ -1,11 +1,13 @@
 from datetime import datetime
 from sqlalchemy import Column, String, DateTime, Integer, Boolean, JSON, Text, Enum as SQLEnum
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import DeclarativeBase
 import uuid
 import enum
 
-Base = declarative_base()
+
+class Base(DeclarativeBase):
+    pass
 
 
 class NotificationStatusDB(enum.Enum):

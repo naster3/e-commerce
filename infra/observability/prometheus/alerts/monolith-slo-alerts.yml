@@ -18,9 +18,9 @@ groups:
       - alert: MonolithHighHttpErrorRate
         expr: |
           (
-            sum by (job) (rate(flask_http_request_total{job=~"auth-service|catalog-service|cart-service|orders-service|payments-service",status=~"5.."}[5m]))
+            sum by (job) (rate(http_requests_total{job=~"auth-service|catalog-service|cart-service|orders-service|payments-service",status=~"5.."}[5m]))
             /
-            clamp_min(sum by (job) (rate(flask_http_request_total{job=~"auth-service|catalog-service|cart-service|orders-service|payments-service"}[5m])), 1)
+            clamp_min(sum by (job) (rate(http_requests_total{job=~"auth-service|catalog-service|cart-service|orders-service|payments-service"}[5m])), 1)
           ) > 0.01
         for: 10m
         labels:
@@ -37,7 +37,7 @@ groups:
           histogram_quantile(
             0.95,
             sum by (job, le) (
-              rate(flask_http_request_duration_seconds_bucket{job=~"auth-service|catalog-service|cart-service|orders-service|payments-service"}[5m])
+              rate(http_request_duration_seconds_bucket{job=~"auth-service|catalog-service|cart-service|orders-service|payments-service"}[5m])
             )
           ) > 1.2
         for: 10m

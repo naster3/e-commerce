@@ -6,8 +6,7 @@ from datetime import datetime, UTC
 from decimal import Decimal
 from uuid import uuid4
 
-from sqlalchemy import JSON, Column, DateTime, ForeignKey, Integer, Numeric, String
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import JSON, Uuid, Column, DateTime, ForeignKey, Integer, Numeric, String
 from sqlalchemy.orm import DeclarativeBase, relationship, mapped_column
 
 
@@ -20,7 +19,7 @@ class CartModel(Base):
     """Modelo ORM para Cart"""
     __tablename__ = "carts"
     
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid4)
+    id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
     user_id = Column(String(255), nullable=True, index=True)
     currency = Column(String(3), nullable=False, default="DOP")
     status = Column(String(20), nullable=False, default="active", index=True)
@@ -57,8 +56,8 @@ class CartItemModel(Base):
     """Modelo ORM para CartItem"""
     __tablename__ = "cart_items"
     
-    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid4)
-    cart_id = Column(UUID(as_uuid=True), ForeignKey("carts.id", ondelete="CASCADE"), nullable=False, index=True)
+    id = Column(Uuid(as_uuid=True), primary_key=True, default=uuid4)
+    cart_id = Column(Uuid(as_uuid=True), ForeignKey("carts.id", ondelete="CASCADE"), nullable=False, index=True)
     
     # Datos del producto
     sku = Column(String(100), nullable=False, index=True)

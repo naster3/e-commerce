@@ -25,7 +25,7 @@ Budgets are defined in `web/perf-budget.json`.
   - `ttfbMs`
 
 ## Synthetic Monitoring Runtime
-- Base URL: `SYNTHETIC_BASE_URL` (default `http://127.0.0.1:4173`)
+- Base URL: `SYNTHETIC_BASE_URL` (default `http://127.0.0.1:5173`)
 - Timeout: `SYNTHETIC_TIMEOUT_MS` (default `30000`)
 - Report output: `web/reports/synthetic-monitor.json`
 
@@ -33,4 +33,3 @@ Budgets are defined in `web/perf-budget.json`.
 - Run `quality:web:prod` on pull request.
 - Run `perf:synthetic` on scheduled pipeline (e.g. every 5-15 min in staging/prod-like).
 - Alert on repeated budget failures (3 consecutive samples).
-

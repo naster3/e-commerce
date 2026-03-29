@@ -9,8 +9,8 @@ import threading
 from dataclasses import dataclass
 from pathlib import Path
 
-from infrastructure.db import get_db_context
-from infrastructure.outbox import OutboxRepository
+from .db import get_db_context
+from .outbox import OutboxRepository
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 if str(ROOT_DIR) not in sys.path:
@@ -52,8 +52,10 @@ def _parse_float_env(name: str, default: float, min_value: float) -> float:
 
 
 def _can_start_workers() -> bool:
-    """Avoid double worker startup when Flask debug reloader is enabled."""
-    return can_start_in_debug_reloader(env_flag("FLASK_DEBUG", default=False))
+    """Avoid double worker startup when the development reloader is enabled."""
+    return can_start_in_debug_reloader(
+        env_flag("APP_DEBUG", default=env_flag("DEBUG", default=False))
+    )
 
 
 def _dispatch_outbox_batch(batch_size: int, logger: logging.Logger) -> int:
@@ -115,7 +117,7 @@ def bootstrap_background_workers(logger: logging.Logger | None = None) -> Runtim
 
     if enabled:
         if not _can_start_workers():
-            logger.info("Skipping outbox dispatcher in Flask reloader parent process")
+            logger.info("Skipping outbox dispatcher in reloader parent process")
             return state
 
         batch_size = _parse_int_env("ORDER_OUTBOX_BATCH_SIZE", default=50, min_value=1)

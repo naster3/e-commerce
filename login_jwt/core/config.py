@@ -20,19 +20,28 @@ SQLITE_PROD = "sqlite:///" + str(SERVICE_ROOT / "todo_prod.db")
 POSTGRES_PROD = "postgresql+psycopg://postgres:postgres@localhost:5432/login_jwt"
 
 
+def _app_env(default: str = "development") -> str:
+    return (
+        os.getenv("APP_ENV")
+        or os.getenv("ENVIRONMENT")
+        or default
+    )
+
+
 class Config:
     """Base configuration with default settings."""
+    ENV_NAME = "production"
     
     # Security Keys
     SECRET_KEY = get_secret_strict(
         'SECRET_KEY',
         default_dev="",
-        environment=os.getenv('FLASK_ENV', 'development'),
+        environment=_app_env("development"),
     )
     JWT_SECRET_KEY = get_secret_strict(
         'JWT_SECRET_KEY',
         default_dev=get_secret('JWT_SECRET', default=""),
-        environment=os.getenv('FLASK_ENV', 'development'),
+        environment=_app_env("development"),
     )
     
     # Password Hashing
@@ -56,7 +65,9 @@ class Config:
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ECHO = False
     
-    # Flask
+    # Runtime / JSON behavior
+    HOST = os.getenv("APP_HOST", os.getenv("HOST", "127.0.0.1"))
+    PORT = int(os.getenv("APP_PORT", os.getenv("PORT", "5000")))
     PRESERVE_CONTEXT_ON_EXCEPTION = False
     JSON_SORT_KEYS = False
     
@@ -91,7 +102,7 @@ class Config:
 
 class DevelopmentConfig(Config):
     """Development configuration with debug features enabled."""
-    
+    ENV_NAME = "development"
     DEBUG = True
     TESTING = False
     
@@ -128,7 +139,7 @@ class DevelopmentConfig(Config):
 
 class TestingConfig(Config):
     """Testing configuration for unit and integration tests."""
-    
+    ENV_NAME = "testing"
     TESTING = True
     DEBUG = True
     
@@ -161,7 +172,7 @@ class TestingConfig(Config):
 
 class ProductionConfig(Config):
     """Production configuration with enhanced security."""
-    
+    ENV_NAME = "production"
     DEBUG = False
     TESTING = False
     
@@ -177,7 +188,7 @@ class ProductionConfig(Config):
     # Database
     SQLALCHEMY_DATABASE_URI = os.getenv("DATABASE_URL", POSTGRES_PROD)
     
-    # Flask production settings
+    # Production runtime settings
     PRESERVE_CONTEXT_ON_EXCEPTION = True
     
     # Security Headers
@@ -206,13 +217,13 @@ def get_config(config_name=None):
     
     Args:
         config_name (str): Configuration environment name.
-                          Defaults to FLASK_ENV or 'production'.
+                          Defaults to APP_ENV/ENVIRONMENT or 'production'.
     
     Returns:
         Config: Configuration class for the specified environment.
     """
     if config_name is None:
-        config_name = os.getenv('FLASK_ENV', 'production')
+        config_name = _app_env("production")
     
     config_class = ENV_CONFIG_DICT.get(config_name, ProductionConfig)
     

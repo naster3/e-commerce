@@ -1,0 +1,13 @@
+{
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "target": "ES2022",
+    "jsx": "react-jsx",
+    "allowJs": true,
+    "checkJs": false,
+    "resolveJsonModule": true,
+    "types": []
+  },
+  "include": ["sanity.config.js", "sanity.cli.ts", "schemaTypes/**/*.ts", "scripts/**/*.js"]
+}
