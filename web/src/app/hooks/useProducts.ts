@@ -6,24 +6,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState, useCallback } from 'react';
 import { productService } from '../../shared/services';
-
-type ProductFilters = Record<string, unknown>;
-type ProductsResponse = { data?: any[] } | any[];
-
-const extractItems = (response: ProductsResponse | undefined): any[] => {
-  if (!response) return [];
-  return Array.isArray(response) ? response : response.data || [];
-};
-
-export const PRODUCT_KEYS = {
-  all: ['products'],
-  list: (filters: ProductFilters) => [...PRODUCT_KEYS.all, 'list', filters],
-  details: (id: string) => [...PRODUCT_KEYS.all, 'detail', id],
-  search: (term: string) => [...PRODUCT_KEYS.all, 'search', term],
-  featured: (limit: number) => [...PRODUCT_KEYS.all, 'featured', limit],
-  onSale: (limit: number) => [...PRODUCT_KEYS.all, 'onSale', limit],
-  categories: ['categories'],
-};
+import {
+  extractItems,
+  PRODUCT_KEYS,
+  type ProductFilters,
+  type ProductsResponse,
+} from './products/productQueries';
 
 export const useProducts = (initialFilters: ProductFilters = {}) => {
   const [filters, setFilters] = useState(initialFilters);
@@ -49,32 +37,6 @@ export const useProducts = (initialFilters: ProductFilters = {}) => {
     filters,
     updateFilters,
     resetFilters,
-  };
-};
-
-export const useProductSearch = () => {
-  const [searchTerm, setSearchTerm] = useState('');
-  const search = useCallback((term: string) => {
-    setSearchTerm(term);
-  }, []);
-
-  const clearSearch = useCallback(() => {
-    setSearchTerm('');
-  }, []);
-
-  const query = useQuery({
-    queryKey: PRODUCT_KEYS.search(searchTerm),
-    queryFn: () => productService.searchProducts(searchTerm),
-    enabled: !!searchTerm && searchTerm.length > 2,
-    staleTime: 1000 * 60 * 1,
-  });
-
-  return {
-    ...query,
-    results: extractItems(query.data as ProductsResponse | undefined),
-    search,
-    clearSearch,
-    searchTerm,
   };
 };
 

@@ -29,13 +29,21 @@ const orderService = {
     page?: number;
     pageSize?: number;
   } = {}) => {
+    const params: Record<string, string | number> = {
+      page,
+      page_size: pageSize,
+    };
+
+    if (status && status.trim()) {
+      params.status = status.trim();
+    }
+
+    if (customerEmail && customerEmail.trim()) {
+      params.customer_email = customerEmail.trim();
+    }
+
     const response = await apiClient.get('/orders', {
-      params: {
-        status,
-        customer_email: customerEmail,
-        page,
-        page_size: pageSize,
-      },
+      params,
     });
     return response.data;
   },

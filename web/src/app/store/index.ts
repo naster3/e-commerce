@@ -2,6 +2,8 @@ import { configureStore } from '@reduxjs/toolkit';
 import cartReducer from '../slices/cart.slice';
 import ordersReducer from '../slices/ordersSlice';
 import paymentReducer from '../slices/paymentSlice';
+import { SERIALIZABLE_IGNORED_ACTIONS } from './serializable';
+
 export const store = configureStore({
   reducer: {
     cart: cartReducer,
@@ -11,7 +13,7 @@ export const store = configureStore({
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware({
       serializableCheck: {
-        ignoredActions: ['cart/fetchCart/fulfilled', 'cart/addItem/fulfilled'],
+        ignoredActions: SERIALIZABLE_IGNORED_ACTIONS,
       },
     }),
   devTools: import.meta.env.DEV,

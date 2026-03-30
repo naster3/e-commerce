@@ -1,185 +1,22 @@
-import { createSlice, createAsyncThunk, type PayloadAction } from '@reduxjs/toolkit';
-import type { RootState } from '../store';
-import orderService from '../../shared/services/orderService';
+import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
+import {
+  applyOrdersListPayload,
+  createDefaultOrdersFilters,
+  createOrdersInitialState,
+} from './orders/helpers';
+import type { OrdersFilters, OrdersState } from './orders/types';
+import {
+  cancelOrder,
+  createOrder,
+  fetchOrder,
+  fetchOrders,
+  fetchOrderStatuses,
+  fetchOrderTimeline,
+  payOrder,
+  shipOrder,
+} from './orders/thunks';
 
-type OrderStatusCatalog = {
-  statuses: string[];
-  loaded: boolean;
-  loading: boolean;
-  error: unknown | null;
-};
-
-type OrdersFilters = {
-  status: string;
-  customerEmail: string;
-  page: number;
-  pageSize: number;
-};
-
-type OrdersPagination = {
-  total: number;
-  totalPages: number;
-};
-
-type OrdersState = {
-  orders: any[];
-  selectedOrder: any;
-  timeline: any;
-  statusCatalog: OrderStatusCatalog;
-  filters: OrdersFilters;
-  pagination: OrdersPagination;
-  status: string;
-  error: unknown | null;
-};
-
-const parseError = (error: unknown): unknown => {
-  const maybeAxiosError = error as { response?: { data?: unknown }; message?: string };
-  return maybeAxiosError.response?.data || maybeAxiosError.message || 'Unexpected error';
-};
-
-const initialState: OrdersState = {
-  orders: [],
-  selectedOrder: null,
-  timeline: null,
-  statusCatalog: {
-    statuses: [],
-    loaded: false,
-    loading: false,
-    error: null,
-  },
-  filters: {
-    status: '',
-    customerEmail: '',
-    page: 1,
-    pageSize: 20,
-  },
-  pagination: {
-    total: 0,
-    totalPages: 0,
-  },
-  status: 'idle',
-  error: null,
-};
-
-export const fetchOrders = createAsyncThunk(
-  'orders/fetchOrders',
-  async (_: void, thunkApi: any) => {
-    const { getState, rejectWithValue } = thunkApi as {
-      getState: () => RootState;
-      rejectWithValue: (value: unknown) => unknown;
-    };
-    try {
-      const { filters } = getState().orders;
-      return await orderService.listOrders(filters);
-    } catch (error: unknown) {
-      return rejectWithValue(parseError(error));
-    }
-  }
-);
-
-export const fetchOrderStatuses = createAsyncThunk(
-  'orders/fetchStatuses',
-  async (_: void, thunkApi: any) => {
-    const { rejectWithValue } = thunkApi as {
-      rejectWithValue: (value: unknown) => unknown;
-    };
-    try {
-      return await orderService.getStatuses();
-    } catch (error: unknown) {
-      return rejectWithValue(parseError(error));
-    }
-  }
-);
-
-export const fetchOrder = createAsyncThunk(
-  'orders/fetchOrder',
-  async (orderId: string, thunkApi: any) => {
-    const { rejectWithValue } = thunkApi as {
-      rejectWithValue: (value: unknown) => unknown;
-    };
-    try {
-      return await orderService.getOrder(orderId);
-    } catch (error: unknown) {
-      return rejectWithValue(parseError(error));
-    }
-  }
-);
-
-export const fetchOrderTimeline = createAsyncThunk(
-  'orders/fetchTimeline',
-  async (orderId: string, thunkApi: any) => {
-    const { rejectWithValue } = thunkApi as {
-      rejectWithValue: (value: unknown) => unknown;
-    };
-    try {
-      return await orderService.getOrderTimeline(orderId);
-    } catch (error: unknown) {
-      return rejectWithValue(parseError(error));
-    }
-  }
-);
-
-export const createOrder = createAsyncThunk(
-  'orders/create',
-  async (orderData: Record<string, unknown>, thunkApi: any) => {
-    const { rejectWithValue } = thunkApi as {
-      rejectWithValue: (value: unknown) => unknown;
-    };
-    try {
-      return await orderService.createOrder(orderData);
-    } catch (error: unknown) {
-      return rejectWithValue(parseError(error));
-    }
-  }
-);
-
-export const payOrder = createAsyncThunk(
-  'orders/pay',
-  async (orderId: string, thunkApi: any) => {
-    const { rejectWithValue } = thunkApi as {
-      rejectWithValue: (value: unknown) => unknown;
-    };
-    try {
-      return await orderService.payOrder(orderId);
-    } catch (error: unknown) {
-      return rejectWithValue(parseError(error));
-    }
-  }
-);
-
-export const shipOrder = createAsyncThunk(
-  'orders/ship',
-  async (
-    { orderId, carrier }: { orderId: string; carrier: string },
-    thunkApi: any
-  ) => {
-    const { rejectWithValue } = thunkApi as {
-      rejectWithValue: (value: unknown) => unknown;
-    };
-    try {
-      return await orderService.shipOrder(orderId, carrier);
-    } catch (error: unknown) {
-      return rejectWithValue(parseError(error));
-    }
-  }
-);
-
-export const cancelOrder = createAsyncThunk(
-  'orders/cancel',
-  async (
-    { orderId, reason }: { orderId: string; reason: string },
-    thunkApi: any
-  ) => {
-    const { rejectWithValue } = thunkApi as {
-      rejectWithValue: (value: unknown) => unknown;
-    };
-    try {
-      return await orderService.cancelOrder(orderId, reason);
-    } catch (error: unknown) {
-      return rejectWithValue(parseError(error));
-    }
-  }
-);
+const initialState: OrdersState = createOrdersInitialState();
 
 const ordersSlice = createSlice({
   name: 'orders',
@@ -192,12 +29,7 @@ const ordersSlice = createSlice({
       state.filters.page = action.payload;
     },
     clearFilters: (state) => {
-      state.filters = {
-        status: '',
-        customerEmail: '',
-        page: 1,
-        pageSize: 20,
-      };
+      state.filters = createDefaultOrdersFilters();
     },
     clearSelectedOrder: (state) => {
       state.selectedOrder = null;
@@ -211,13 +43,7 @@ const ordersSlice = createSlice({
         state.error = null;
       })
       .addCase(fetchOrders.fulfilled, (state, action) => {
-        state.orders = action.payload.orders || action.payload;
-        state.pagination = {
-          total: action.payload.total || 0,
-          totalPages: action.payload.totalPages || 1,
-        };
-        state.status = 'succeeded';
-        state.error = null;
+        applyOrdersListPayload(state, action.payload as any);
       })
       .addCase(fetchOrders.rejected, (state, action) => {
         state.status = 'failed';
@@ -237,7 +63,6 @@ const ordersSlice = createSlice({
         state.statusCatalog.loading = false;
         state.statusCatalog.error = action.payload;
       })
-
       .addCase(fetchOrder.pending, (state) => {
         state.status = 'loading';
         state.error = null;
@@ -251,7 +76,6 @@ const ordersSlice = createSlice({
         state.status = 'failed';
         state.error = action.payload;
       })
-
       .addCase(fetchOrderTimeline.pending, (state) => {
         state.error = null;
       })
@@ -262,7 +86,6 @@ const ordersSlice = createSlice({
       .addCase(fetchOrderTimeline.rejected, (state, action) => {
         state.error = action.payload;
       })
-
       .addCase(createOrder.pending, (state) => {
         state.status = 'loading';
         state.error = null;
@@ -276,7 +99,6 @@ const ordersSlice = createSlice({
         state.status = 'failed';
         state.error = action.payload;
       })
-
       .addMatcher(
         (action: { type: string }) =>
           [payOrder.fulfilled.type, shipOrder.fulfilled.type, cancelOrder.fulfilled.type].includes(
@@ -312,16 +134,29 @@ const ordersSlice = createSlice({
 
 export const { setFilters, setPage, clearFilters, clearSelectedOrder } = ordersSlice.actions;
 
-export const selectOrders = (state: RootState) => state.orders.orders;
-export const selectSelectedOrder = (state: RootState) => state.orders.selectedOrder;
-export const selectTimeline = (state: RootState) => state.orders.timeline;
-export const selectFilters = (state: RootState) => state.orders.filters;
-export const selectPagination = (state: RootState) => state.orders.pagination;
-export const selectOrdersStatus = (state: RootState) => state.orders.status;
-export const selectOrdersError = (state: RootState) => state.orders.error;
-export const selectOrderStatuses = (state: RootState) => state.orders.statusCatalog.statuses;
-export const selectOrderStatusesLoaded = (state: RootState) => state.orders.statusCatalog.loaded;
-export const selectOrderStatusesLoading = (state: RootState) => state.orders.statusCatalog.loading;
-export const selectOrderStatusesError = (state: RootState) => state.orders.statusCatalog.error;
+export {
+  fetchOrders,
+  fetchOrderStatuses,
+  fetchOrder,
+  fetchOrderTimeline,
+  createOrder,
+  payOrder,
+  shipOrder,
+  cancelOrder,
+} from './orders/thunks';
+
+export {
+  selectOrders,
+  selectSelectedOrder,
+  selectTimeline,
+  selectFilters,
+  selectPagination,
+  selectOrdersStatus,
+  selectOrdersError,
+  selectOrderStatuses,
+  selectOrderStatusesLoaded,
+  selectOrderStatusesLoading,
+  selectOrderStatusesError,
+} from './orders/selectors';
 
 export default ordersSlice.reducer;

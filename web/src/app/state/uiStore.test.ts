@@ -4,18 +4,9 @@ import { useUIStore } from './uiStore';
 describe('uiStore (zustand)', () => {
   beforeEach(() => {
     useUIStore.setState({
-      searchTerm: '',
       mobileMenuOpen: false,
       toasts: [],
     });
-  });
-
-  it('updates and resets search term', () => {
-    useUIStore.getState().setSearchTerm('zapatos');
-    expect(useUIStore.getState().searchTerm).toBe('zapatos');
-
-    useUIStore.getState().resetSearchTerm();
-    expect(useUIStore.getState().searchTerm).toBe('');
   });
 
   it('toggles mobile menu state', () => {

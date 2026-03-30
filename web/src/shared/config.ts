@@ -1,4 +1,5 @@
 const DEFAULT_MONOLITH_URL = 'http://127.0.0.1:5000';
+const DEFAULT_WHATSAPP_NUMBER = '18295550123';
 
 const isProduction = import.meta.env.PROD;
 const configuredMonolithUrl = (import.meta.env.VITE_MONOLITH_URL || '').trim();
@@ -19,6 +20,28 @@ export const MONOLITH_BASE_URL = (configuredMonolithUrl || DEFAULT_MONOLITH_URL)
 );
 
 export const AUTH_BASE_URL = `${MONOLITH_BASE_URL}/auth`;
+export const WHATSAPP_NUMBER = (import.meta.env.VITE_WHATSAPP_NUMBER || DEFAULT_WHATSAPP_NUMBER)
+  .replace(/[^\d]/g, '');
+export const WHATSAPP_BASE_URL = `https://wa.me/${WHATSAPP_NUMBER}`;
+
+export const buildWhatsAppUrl = (message: string) =>
+  `${WHATSAPP_BASE_URL}?text=${encodeURIComponent(message)}`;
+
+export const buildWhatsAppProductUrl = (productName: string, slug?: string) => {
+  const productUrl =
+    typeof window !== 'undefined' && slug
+      ? `${window.location.origin}/product/${slug}`
+      : '';
+
+  const message = [
+    `Hola, quiero pedir mas informacion sobre ${productName}.`,
+    productUrl ? `Producto: ${productUrl}` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  return buildWhatsAppUrl(message);
+};
 
 export const SANITY_PROJECT_ID = import.meta.env.VITE_SANITY_PROJECT_ID;
 export const SANITY_DATASET = import.meta.env.VITE_SANITY_DATASET;

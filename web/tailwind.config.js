@@ -26,10 +26,12 @@ export default {
       },
       fontFamily: {
         sans: ['Manrope', 'sans-serif'],
+        serif: ['Cormorant Garamond', 'serif'],
       },
       boxShadow: {
         soft: '0 6px 20px rgba(0, 0, 0, 0.06)',
         card: '0 2px 10px rgba(0, 0, 0, 0.05)',
+        luxe: '0 24px 60px rgba(17, 17, 17, 0.14)',
       },
       borderRadius: {
         xl: '1rem',

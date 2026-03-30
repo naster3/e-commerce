@@ -8,6 +8,14 @@ type ApiEnvelope<T> = {
   metadata?: Record<string, unknown>;
 };
 
+type ProductLike = {
+  _id?: string;
+  id?: string;
+  slug?: string | { current?: string };
+  image?: string | { asset?: { url?: string }; url?: string } | null;
+  images?: Array<string | { asset?: { url?: string }; url?: string }>;
+};
+
 const extractPayload = <T>(payload: T | ApiEnvelope<T>): T => {
   if (
     payload &&
@@ -19,6 +27,50 @@ const extractPayload = <T>(payload: T | ApiEnvelope<T>): T => {
   }
 
   return payload as T;
+};
+
+const getImageUrl = (value: ProductLike['image']): string => {
+  if (!value) return '';
+  if (typeof value === 'string') return value;
+  return value.asset?.url || value.url || '';
+};
+
+const normalizeProduct = <T extends ProductLike>(product: T): T => {
+  const images = Array.isArray(product.images)
+    ? product.images
+        .map((image) => {
+          if (typeof image === 'string') return image;
+          return image?.asset?.url || image?.url || '';
+        })
+        .filter(Boolean)
+    : [];
+
+  const image = getImageUrl(product.image) || images[0] || '/placeholder.svg';
+  const slug =
+    typeof product.slug === 'string'
+      ? product.slug
+      : product.slug?.current || product._id || product.id || '';
+
+  return {
+    ...product,
+    image,
+    images,
+    slug,
+  };
+};
+
+const normalizePayload = <T>(payload: T): T => {
+  if (Array.isArray(payload)) {
+    return payload.map((item) =>
+      item && typeof item === 'object' ? normalizeProduct(item as ProductLike) : item
+    ) as T;
+  }
+
+  if (payload && typeof payload === 'object') {
+    return normalizeProduct(payload as ProductLike) as T;
+  }
+
+  return payload;
 };
 
 const productService = {
@@ -41,12 +93,12 @@ const productService = {
     const response = await apiClient.get('/api/products/', {
       params: validFilters,
     });
-    return extractPayload(response.data);
+    return normalizePayload(extractPayload(response.data));
   },
 
   getProductById: async (productId: string) => {
     const response = await apiClient.get(`/api/products/${productId}`);
-    return extractPayload(response.data);
+    return normalizePayload(extractPayload(response.data));
   },
 
   getProductBySlug: async (slug: string) => {
@@ -60,13 +112,6 @@ const productService = {
     );
   },
 
-  searchProducts: async (searchTerm: string) => {
-    const response = await apiClient.get('/api/products/search', {
-      params: { q: searchTerm },
-    });
-    return extractPayload(response.data);
-  },
-
   getCategories: async () => {
     const response = await apiClient.get('/api/products/categories');
     return extractPayload(response.data);
@@ -76,21 +121,21 @@ const productService = {
     const response = await apiClient.get('/api/products/featured', {
       params: { limit },
     });
-    return extractPayload(response.data);
+    return normalizePayload(extractPayload(response.data));
   },
 
   getProductsOnSale: async (limit = 20) => {
     const response = await apiClient.get('/api/products/on-sale', {
       params: { limit },
     });
-    return extractPayload(response.data);
+    return normalizePayload(extractPayload(response.data));
   },
 
   getRelatedProducts: async (productId: string, limit: number = 5) => {
     const response = await apiClient.get(`/api/products/${productId}/related`, {
       params: { limit },
     });
-    return extractPayload(response.data);
+    return normalizePayload(extractPayload(response.data));
   },
 
   getProductStats: async () => {

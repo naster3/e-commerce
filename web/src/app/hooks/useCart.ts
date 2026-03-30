@@ -15,16 +15,33 @@ import {
   selectItemsCount,
   selectCartStatus,
   selectCartError,
-  selectCartId
+  selectCartId,
 } from '../slices/cart.slice';
 import { getAccessToken, hasAccessToken } from '../../shared/authStorage';
-import { pushGlobalToast } from '../state/uiStore';
+import { buildGuestCart, clampQty, safeNumber, toMoney } from './cart/guestCartUtils';
 import {
-  mergeGuestCartIntoBackend,
-  type GuestCartItem,
-  type Money,
-} from './cartGuestMerge';
+  clearGuestItemsStorage,
+  publishGuestCartUpdate,
+  readGuestItems,
+  writeGuestItems,
+} from './cart/guestCartStorage';
+import type { GuestCartItem } from './cart/guestCartTypes';
+import { useGuestCartMerge } from './cart/useGuestCartMerge';
+import { useGuestCartSync } from './cart/useGuestCartSync';
 
+/**
+ * Shape flexible de producto para operaciones de carrito.
+ *
+ * Este hook recibe productos desde distintas superficies de la tienda:
+ * - cards del catálogo,
+ * - detalle del producto,
+ * - experiencias commerce internas,
+ * - e incluso posibles respuestas parciales del CMS o del backend.
+ *
+ * Por eso el tipo acepta varias claves equivalentes (`id`, `_id`, `sku`,
+ * `unit_price`, `unitPrice`, `price`). La idea no es promover ambigüedad, sino
+ * absorberla aquí y normalizarla antes de tocar el carrito.
+ */
 type CartProductInput = {
   sku?: string;
   id?: string;
@@ -41,6 +58,13 @@ type CartProductInput = {
   metadata?: Record<string, unknown>;
 };
 
+/**
+ * Opciones adicionales al momento de agregar una línea al carrito.
+ *
+ * `qty`, `size` y `color` son decisiones típicas de compra. `metadata` permite
+ * transportar contexto extra sin tener que ensanchar el contrato principal
+ * cada vez que aparece un nuevo atributo comercial.
+ */
 type AddItemOptions = {
   qty?: number;
   size?: string;
@@ -48,42 +72,25 @@ type AddItemOptions = {
   metadata?: Record<string, unknown>;
 };
 
+/**
+ * Conveniencia para la API del hook:
+ * - `addItem(producto)` usa cantidad implícita 1,
+ * - `addItem(producto, 2)` permite el caso rápido,
+ * - `addItem(producto, { qty, size, color })` cubre el flujo completo.
+ */
 type AddItemInput = number | AddItemOptions | undefined;
 
-type GuestCartSnapshot = {
-  id: string;
-  status: string;
-  items: GuestCartItem[];
-  subtotal: Money;
-  discount_total: Money;
-  tax_total: Money;
-  shipping_total: Money;
-  grand_total: Money;
-  items_count: number;
-};
-
-const GUEST_CART_STORAGE_KEY = 'naster_guest_cart_v1';
-const GUEST_CART_UPDATED_EVENT = 'naster:guest-cart-updated';
-const DEFAULT_CURRENCY = 'DOP';
-
-let guestMergeInFlight: Promise<void> | null = null;
-
-function safeNumber(value: unknown): number {
-  const num = Number(value);
-  return Number.isFinite(num) ? num : 0;
-}
-
-function toMoney(amount: number, currency = DEFAULT_CURRENCY): Money {
-  return { amount: amount.toFixed(2), currency };
-}
-
-function clampQty(value: unknown): number {
-  const qty = Math.trunc(safeNumber(value));
-  if (qty < 1) return 1;
-  if (qty > 10) return 10;
-  return qty;
-}
-
+/**
+ * Genera un SKU estable aunque el producto venga incompleto.
+ *
+ * El carrito necesita un identificador relativamente consistente para:
+ * - agrupar líneas iguales,
+ * - persistir items de invitado,
+ * - y construir ids derivados por talla/color.
+ *
+ * La función prioriza `sku`, pero si no existe usa otras claves disponibles y
+ * finalmente sanitiza el resultado para evitar caracteres raros en storage.
+ */
 function normalizeSku(product: CartProductInput): string {
   return String(
     product.sku || product.id || product._id || product.slug || product.name || 'ITEM'
@@ -94,72 +101,44 @@ function normalizeSku(product: CartProductInput): string {
     .toUpperCase();
 }
 
+/**
+ * Obtiene el precio unitario desde cualquiera de las variantes de input que
+ * maneja el frontend.
+ *
+ * Este helper evita repetir la misma cascada de `unit_price || unitPrice ||
+ * price` en cada operación de carrito.
+ */
 function productUnitPrice(product: CartProductInput): number {
   return safeNumber(product.unit_price ?? product.unitPrice ?? product.price ?? 0);
 }
 
-function readGuestItems(): GuestCartItem[] {
-  if (typeof window === 'undefined') {
-    return [];
-  }
-  try {
-    const raw = window.localStorage.getItem(GUEST_CART_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed as GuestCartItem[];
-  } catch {
-    return [];
-  }
-}
-
-function writeGuestItems(items: GuestCartItem[]): void {
-  if (typeof window === 'undefined') {
-    return;
-  }
-  window.localStorage.setItem(GUEST_CART_STORAGE_KEY, JSON.stringify(items));
-}
-
-function clearGuestItemsStorage(): void {
-  if (typeof window === 'undefined') {
-    return;
-  }
-  window.localStorage.removeItem(GUEST_CART_STORAGE_KEY);
-}
-
-function publishGuestCartUpdate(): void {
-  if (typeof window === 'undefined') {
-    return;
-  }
-  window.dispatchEvent(new Event(GUEST_CART_UPDATED_EVENT));
-}
-
-function buildGuestCart(items: GuestCartItem[]): GuestCartSnapshot {
-  const subtotalAmount = items.reduce((acc, item) => acc + safeNumber(item.total.amount), 0);
-  const itemsCount = items.reduce((acc, item) => acc + clampQty(item.qty), 0);
-  const subtotal = toMoney(subtotalAmount);
-  const discountTotal = toMoney(0);
-  const taxTotal = toMoney(0);
-  const shippingTotal = toMoney(0);
-  const grandTotal = toMoney(subtotalAmount);
-
-  return {
-    id: 'guest',
-    status: 'active',
-    items,
-    subtotal,
-    discount_total: discountTotal,
-    tax_total: taxTotal,
-    shipping_total: shippingTotal,
-    grand_total: grandTotal,
-    items_count: itemsCount,
-  };
-}
-
+/**
+ * Hook principal del carrito.
+ *
+ * Su responsabilidad es esconder la complejidad de dos mundos distintos:
+ * - usuario autenticado: el backend es la fuente de verdad;
+ * - usuario invitado: `localStorage` actúa como carrito temporal.
+ *
+ * El objetivo de este hook es que la UI consuma una sola API (`addItem`,
+ * `removeItem`, `checkout`, `items`, `total`, etc.) sin importar cuál de esos
+ * dos modos está activo.
+ */
 export const useCart = () => {
   const dispatch = useDispatch<AppDispatch>();
+
+  /**
+   * El estado de autenticación se consulta de forma directa desde storage.
+   * Aquí no dependemos de un contexto separado porque el carrito necesita saber
+   * muy rápido si debe actuar sobre backend o sobre storage local.
+   */
   const isAuthenticated = hasAccessToken();
   const accessToken = getAccessToken();
+
+  /**
+   * `guestItems` es el espejo React del carrito persistido localmente.
+   * Se inicializa leyendo storage para que el primer render ya tenga contenido
+   * si el usuario venía navegando como invitado.
+   */
   const [guestItems, setGuestItems] = useState<GuestCartItem[]>(() => readGuestItems());
 
   const cart = useSelector(selectCart);
@@ -171,8 +150,17 @@ export const useCart = () => {
   const cartId = useSelector(selectCartId);
 
   const isLoading = status === 'loading';
+
+  /**
+   * Deriva un carrito completo a partir de los items del invitado para no
+   * recalcular la estructura en cada acceso a la UI.
+   */
   const guestCart = useMemo(() => buildGuestCart(guestItems), [guestItems]);
 
+  /**
+   * Si el usuario ya está autenticado y el slice todavía está en `idle`,
+   * pedimos el carrito remoto una sola vez.
+   */
   useEffect(() => {
     if (!isAuthenticated) {
       return;
@@ -182,61 +170,38 @@ export const useCart = () => {
     }
   }, [isAuthenticated, status, dispatch]);
 
-  useEffect(() => {
-    if (typeof window === 'undefined') {
-      return;
-    }
+  useGuestCartSync({ setGuestItems });
 
-    const notify = () => setGuestItems(readGuestItems());
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === GUEST_CART_STORAGE_KEY) {
-        notify();
-      }
-    };
+  useGuestCartMerge({
+    accessToken,
+    dispatch,
+    guestItemsLength: guestItems.length,
+    isAuthenticated,
+  });
 
-    window.addEventListener(GUEST_CART_UPDATED_EVENT, notify);
-    window.addEventListener('storage', onStorage);
-    return () => {
-      window.removeEventListener(GUEST_CART_UPDATED_EVENT, notify);
-      window.removeEventListener('storage', onStorage);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!isAuthenticated || !accessToken || guestItems.length === 0) {
-      return;
-    }
-    if (guestMergeInFlight) {
-      return;
-    }
-
-    guestMergeInFlight = (async () => {
-      const snapshot = readGuestItems();
-      await mergeGuestCartIntoBackend({
-        guestItems: snapshot,
-        addBackendItem: async (payload) => {
-          await dispatch(addToCart(payload)).unwrap();
-        },
-        refreshBackendCart: async () => {
-          await dispatch(fetchCart()).unwrap();
-        },
-        clearGuestCartStorage: clearGuestItemsStorage,
-        notifyGuestCartUpdated: publishGuestCartUpdate,
-        onSuccess: () => {
-          pushGlobalToast('Carrito invitado fusionado con tu cuenta.', 'success');
-        },
-        onError: () => {
-          pushGlobalToast('No se pudo fusionar el carrito invitado.', 'error');
-        },
-      });
-      guestMergeInFlight = null;
-    })();
-  }, [accessToken, dispatch, guestItems.length, isAuthenticated]);
-
+  /**
+   * Agrega un producto al carrito.
+   *
+   * Este es uno de los puntos más importantes del hook porque maneja ambos
+   * mundos:
+   * - invitado: persiste en storage local,
+   * - autenticado: delega al slice/backend.
+   *
+   * Además compacta variantes como talla, color e imágenes dentro de `metadata`
+   * para que no se pierda contexto comercial durante el flujo de compra.
+   */
   const addItem = useCallback((product: CartProductInput, qtyOrOptions: AddItemInput = 1) => {
+    /**
+     * Normaliza la firma flexible de entrada a una sola estructura.
+     */
     const options: AddItemOptions =
       typeof qtyOrOptions === 'number' ? { qty: qtyOrOptions } : qtyOrOptions || {};
 
+    /**
+     * Fusiona metadata de producto y metadata contextual elegida por el usuario
+     * (por ejemplo, talla o color). Esto mantiene el payload más expresivo sin
+     * forzar una interfaz rígida por cada atributo.
+     */
     const mergedMetadata = {
       ...(product.metadata || {}),
       ...(options.metadata || {}),
@@ -253,10 +218,16 @@ export const useCart = () => {
         ? { available_colors: product.colors }
         : {}),
     };
-    const metadata =
-      Object.keys(mergedMetadata).length > 0 ? mergedMetadata : undefined;
+    const metadata = Object.keys(mergedMetadata).length > 0 ? mergedMetadata : undefined;
 
     if (!isAuthenticated) {
+      /**
+       * Modo invitado:
+       * - usamos un `itemId` derivado de SKU + talla + color para que dos
+       *   variantes del mismo producto no colisionen,
+       * - si la línea ya existe, acumulamos cantidad,
+       * - si no existe, la creamos desde cero.
+       */
       const sku = normalizeSku(product);
       const qty = clampQty(options.qty || 1);
       const unitPrice = productUnitPrice(product);
@@ -266,6 +237,7 @@ export const useCart = () => {
       const current = readGuestItems();
       const existingIndex = current.findIndex((item) => item.id === itemId);
       let next: GuestCartItem[];
+
       if (existingIndex >= 0) {
         next = [...current];
         const existing = next[existingIndex];
@@ -300,9 +272,14 @@ export const useCart = () => {
       return Promise.resolve(buildGuestCart(next));
     }
 
+    /**
+     * Modo autenticado:
+     * delegamos el alta al slice, que a su vez habla con el backend.
+     */
     const fallbackSku = String(
       product.sku || product.id || product._id || product.slug || product.name || 'ITEM'
     );
+
     return dispatch(
       addToCart({
         sku: fallbackSku,
@@ -315,9 +292,17 @@ export const useCart = () => {
     ).unwrap();
   }, [dispatch, isAuthenticated]);
 
+  /**
+   * Actualiza cantidad de una línea.
+   *
+   * Regla importante:
+   * - si la cantidad solicitada es 0 o menos en modo invitado, se interpreta
+   *   como eliminación de la línea.
+   */
   const updateQuantity = useCallback((itemId: string, qty: number) => {
     if (!isAuthenticated) {
       const current = readGuestItems();
+
       if (qty <= 0) {
         const next = current.filter((item) => item.id !== itemId);
         writeGuestItems(next);
@@ -337,13 +322,18 @@ export const useCart = () => {
           total: toMoney(lineTotal),
         };
       });
+
       writeGuestItems(next);
       publishGuestCartUpdate();
       return Promise.resolve(buildGuestCart(next));
     }
+
     return dispatch(updateCartItem({ itemId, qty })).unwrap();
   }, [dispatch, isAuthenticated]);
 
+  /**
+   * Elimina una línea completa del carrito.
+   */
   const removeItem = useCallback((itemId: string) => {
     if (!isAuthenticated) {
       const current = readGuestItems();
@@ -352,9 +342,15 @@ export const useCart = () => {
       publishGuestCartUpdate();
       return Promise.resolve(buildGuestCart(next));
     }
+
     return dispatch(removeCartItem(itemId)).unwrap();
   }, [dispatch, isAuthenticated]);
 
+  /**
+   * Refresca el carrito desde su fuente de verdad actual.
+   * - invitado: reconstruye desde storage,
+   * - autenticado: vuelve a consultar al backend.
+   */
   const refreshCart = useCallback(() => {
     if (!isAuthenticated) {
       return Promise.resolve(buildGuestCart(readGuestItems()));
@@ -362,6 +358,12 @@ export const useCart = () => {
     return dispatch(fetchCart()).unwrap();
   }, [dispatch, isAuthenticated]);
 
+  /**
+   * Recalcula totales.
+   *
+   * En invitado solo devuelve un snapshot actualizado porque no hay motor
+   * remoto de precios. En autenticado sí delega al backend/slice.
+   */
   const calculatePrices = useCallback(() => {
     if (!isAuthenticated) {
       return Promise.resolve(buildGuestCart(readGuestItems()));
@@ -369,6 +371,13 @@ export const useCart = () => {
     return dispatch(calculateCartPrices()).unwrap();
   }, [dispatch, isAuthenticated]);
 
+  /**
+   * Checkout.
+   *
+   * Para invitado se devuelve una respuesta simulada mínima, suficiente para
+   * que la UI no se rompa si alguien recorre el flujo sin autenticarse.
+   * Para usuario autenticado se usa el checkout real del backend.
+   */
   const checkout = useCallback(() => {
     if (!isAuthenticated) {
       return Promise.resolve({
@@ -380,6 +389,9 @@ export const useCart = () => {
     return dispatch(checkoutCart()).unwrap();
   }, [dispatch, isAuthenticated]);
 
+  /**
+   * Vacía el carrito actual.
+   */
   const clearCart = useCallback(() => {
     if (!isAuthenticated) {
       clearGuestItemsStorage();
@@ -389,6 +401,14 @@ export const useCart = () => {
     return dispatch(clearCartData()).unwrap();
   }, [dispatch, isAuthenticated]);
 
+  /**
+   * A partir de aquí resolvemos una sola interfaz pública para la UI.
+   *
+   * La pantalla que consume `useCart()` no debería tener que preguntar:
+   * "¿estoy en guest o en authenticated?"
+   *
+   * En vez de eso, el hook entrega una versión ya resuelta de cada dato.
+   */
   const resolvedCart = isAuthenticated ? cart : guestCart;
   const resolvedItems = isAuthenticated ? items : guestCart.items;
   const resolvedTotal = isAuthenticated ? total : guestCart.grand_total;
@@ -398,6 +418,12 @@ export const useCart = () => {
   const resolvedCartId = isAuthenticated ? cartId : 'guest';
   const resolvedLoading = isAuthenticated ? isLoading : false;
 
+  /**
+   * API final consumida por componentes y páginas.
+   *
+   * Incluye alias (`updateQty`, `clear`) para mantener compatibilidad con usos
+   * anteriores del proyecto sin obligar a refactors más grandes.
+   */
   return {
     cart: resolvedCart,
     cartId: resolvedCartId,

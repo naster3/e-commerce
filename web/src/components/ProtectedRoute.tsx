@@ -1,20 +1,20 @@
 import type { ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
-import { hasAccessToken } from '../shared/authStorage';
+import { useAuthSession } from '../app/useAuthSession';
 
 type ProtectedRouteProps = {
   children: ReactNode;
 };
 
 const ProtectedRoute = ({ children }: ProtectedRouteProps) => {
-  const token = hasAccessToken();
-  
-  // Si no hay token, redirigir al login
-  if (!token) {
+  const { isAuthenticated } = useAuthSession();
+
+  // Si no hay sesión local, redirigir al login.
+  if (!isAuthenticated) {
     return <Navigate to="/commerce/login" replace />;
   }
-  
-  // Si hay token, mostrar el componente
+
+  // Si la sesión existe, dejamos pasar el contenido protegido.
   return children;
 };
 

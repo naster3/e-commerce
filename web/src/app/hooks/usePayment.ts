@@ -1,4 +1,3 @@
-
 import { useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import type { AppDispatch } from '../store';
@@ -32,6 +31,16 @@ import {
   selectSubtotal,
   selectTax,
 } from '../slices/paymentSlice';
+import {
+  formatCVV,
+  formatCardNumber,
+  formatExpiryDate,
+  formatPhone,
+} from './payment/paymentFormatters';
+import {
+  validateBillingStep,
+  validatePaymentStep,
+} from './payment/paymentValidation';
 
 // Hook principal de payment
 export const usePayment = () => {
@@ -118,35 +127,18 @@ export const usePaymentValidation = () => {
   const { billingInfo, cardInfo, paypalEmail, paymentMethod, acceptTerms, setFormErrors } = usePayment();
 
   const validateStep1 = useCallback(() => {
-    const newErrors: Record<string, string> = {};
-    if (!billingInfo.firstName.trim()) newErrors.firstName = 'Nombre es requerido';
-    if (!billingInfo.lastName.trim()) newErrors.lastName = 'Apellido es requerido';
-    if (!billingInfo.email.trim()) newErrors.email = 'Email es requerido';
-    else if (!/\S+@\S+\.\S+/.test(billingInfo.email)) newErrors.email = 'Email inválido';
-    if (!billingInfo.phone.trim()) newErrors.phone = 'Teléfono es requerido';
-    if (!billingInfo.address.trim()) newErrors.address = 'Dirección es requerida';
-    if (!billingInfo.city.trim()) newErrors.city = 'Ciudad es requerida';
-    if (!billingInfo.zipCode.trim()) newErrors.zipCode = 'Código postal es requerido';
+    const newErrors = validateBillingStep({ billingInfo });
     setFormErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   }, [billingInfo, setFormErrors]);
 
   const validateStep2 = useCallback(() => {
-    const newErrors: Record<string, string> = {};
-    if (paymentMethod === 'credit') {
-      if (!cardInfo.cardNumber.trim()) newErrors.cardNumber = 'Número de tarjeta requerido';
-      else if (cardInfo.cardNumber.replace(/\s/g, '').length < 16) newErrors.cardNumber = 'Número inválido';
-      if (!cardInfo.expiryDate.trim()) newErrors.expiryDate = 'Fecha requerida';
-      else if (!/^\d{2}\/\d{2}$/.test(cardInfo.expiryDate)) newErrors.expiryDate = 'Formato MM/YY';
-      if (!cardInfo.cvv.trim()) newErrors.cvv = 'CVV requerido';
-      else if (cardInfo.cvv.length < 3) newErrors.cvv = 'CVV debe tener 3-4 dígitos';
-      if (!cardInfo.cardName.trim()) newErrors.cardName = 'Nombre en tarjeta requerido';
-    }
-    if (paymentMethod === 'paypal') {
-      if (!paypalEmail.trim()) newErrors.paypalEmail = 'Email de PayPal requerido';
-      else if (!/\S+@\S+\.\S+/.test(paypalEmail)) newErrors.paypalEmail = 'Email inválido';
-    }
-    if (!acceptTerms) newErrors.acceptTerms = 'Debes aceptar los términos';
+    const newErrors = validatePaymentStep({
+      paymentMethod,
+      cardInfo,
+      paypalEmail,
+      acceptTerms,
+    });
     setFormErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   }, [paymentMethod, cardInfo, paypalEmail, acceptTerms, setFormErrors]);
@@ -154,19 +146,4 @@ export const usePaymentValidation = () => {
   return { validateStep1, validateStep2 };
 };
 
-// Formateo de inputs
-export const formatCardNumber = (value: string) => {
-  return value.replace(/\s/g, '').replace(/(.{4})/g, '$1 ').trim().slice(0, 19);
-};
-
-export const formatExpiryDate = (value: string) => {
-  return value.replace(/\D/g, '').replace(/(\d{2})(\d)/, '$1/$2').slice(0, 5);
-};
-
-export const formatCVV = (value: string) => {
-  return value.replace(/\D/g, '').slice(0, 4);
-};
-
-export const formatPhone = (value: string) => {
-  return value.replace(/\D/g, '').slice(0, 10);
-};
+export { formatCardNumber, formatExpiryDate, formatCVV, formatPhone };

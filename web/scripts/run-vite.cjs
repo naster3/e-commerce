@@ -1,8 +1,18 @@
 const { spawn } = require("node:child_process");
+const fs = require("node:fs");
 const path = require("node:path");
 
 const projectRoot = path.resolve(__dirname, "..");
-const wrapperPath = path.join(__dirname, "esbuild-wrapper.cmd");
+const esbuildExePath = path.join(
+  projectRoot,
+  "node_modules",
+  ".pnpm",
+  "@esbuild+win32-x64@0.21.5",
+  "node_modules",
+  "@esbuild",
+  "win32-x64",
+  "esbuild.exe",
+);
 const viteCliPath = path.join(
   projectRoot,
   "node_modules",
@@ -16,7 +26,9 @@ const viteCliPath = path.join(
 
 const args = process.argv.slice(2);
 
-process.env.ESBUILD_BINARY_PATH = wrapperPath;
+if (process.platform === "win32" && fs.existsSync(esbuildExePath)) {
+  process.env.ESBUILD_BINARY_PATH = esbuildExePath;
+}
 
 const child = spawn(process.execPath, [viteCliPath, ...args], {
   cwd: projectRoot,

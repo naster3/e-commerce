@@ -1,0 +1,10 @@
+export { default } from './Catalog';
+export { default as CatalogResults } from './CatalogResults';
+export { default as CatalogHero } from './CatalogHero';
+export { default as CatalogFiltersBar } from './CatalogFiltersBar';
+export { default as CatalogResultsHeader } from './CatalogResultsHeader';
+export { default as CatalogResultsGrid } from './CatalogResultsGrid';
+export { CatalogLoadingGrid, CatalogMessageState } from './CatalogStatePanels';
+export { PAGE_SIZE } from './catalog.config';
+export { getActiveCatalogChips, getCatalogFilterOptions, getFilteredCatalogProducts, getPriceRangeError } from './catalog.helpers';
+export type { ActiveCatalogChip, CatalogFilters, CatalogProduct, CatalogStatus } from './types';

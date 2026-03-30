@@ -1,5 +1,5 @@
-
 import apiClient from '../apiClient';
+import type { MoneyLike } from '../types';
 
 type CartItemInput = {
   sku?: string;
@@ -11,13 +11,6 @@ type CartItemInput = {
   price?: MoneyLike;
   metadata?: Record<string, unknown>;
 };
-
-type MoneyLike =
-  | number
-  | string
-  | { amount?: number | string; currency?: string }
-  | null
-  | undefined;
 
 function toMoneyString(value: MoneyLike) {
   const normalizedValue =
