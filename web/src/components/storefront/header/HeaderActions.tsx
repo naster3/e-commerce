@@ -1,7 +1,8 @@
-import { Heart, Search, ShoppingBag, X } from 'lucide-react';
+import { Heart, Search, ShoppingBag, UserRound, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import useAuthSession from '../../../app/useAuthSession';
 import HeaderSearchPanel from './HeaderSearchPanel';
-import { HEADER_ICON_BUTTON_CLASS } from './header.config';
+import { HEADER_ACCOUNT_BUTTON_CLASS, HEADER_ICON_BUTTON_CLASS } from './header.config';
 
 type HeaderActionsProps = {
   activeSearchTerm: string;
@@ -38,8 +39,28 @@ const HeaderActions = ({
   wishlistBadgeRef,
   wishlistCount,
 }: HeaderActionsProps) => {
+  const { isAuthenticated } = useAuthSession();
+  const accountHref = isAuthenticated ? '/commerce/profile' : '/commerce/login';
+
   return (
     <div className="flex items-center gap-2">
+      <div className="hidden items-center gap-2 lg:flex">
+        {isAuthenticated ? (
+          <Link to={accountHref} className={HEADER_ACCOUNT_BUTTON_CLASS}>
+            Mi cuenta
+          </Link>
+        ) : (
+          <>
+            <Link to="/commerce/login" className={HEADER_ACCOUNT_BUTTON_CLASS}>
+              Entrar
+            </Link>
+            <Link to="/commerce/login?mode=register" className={HEADER_ACCOUNT_BUTTON_CLASS}>
+              Crear cuenta
+            </Link>
+          </>
+        )}
+      </div>
+
       <div ref={searchRootRef} className="relative">
         <button
           type="button"
@@ -79,6 +100,10 @@ const HeaderActions = ({
             {formatCount(count)}
           </span>
         ) : null}
+      </Link>
+
+      <Link to={accountHref} className={HEADER_ICON_BUTTON_CLASS} aria-label="Cuenta">
+        <UserRound className="h-5 w-5" />
       </Link>
     </div>
   );

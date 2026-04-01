@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import useAuthSession from '../../../app/useAuthSession';
 
 type HeaderMobileMenuLink = {
   label: string;
@@ -12,6 +13,8 @@ type HeaderMobileMenuProps = {
 };
 
 const HeaderMobileMenu = ({ menuRef, links, onNavigate }: HeaderMobileMenuProps) => {
+  const { isAuthenticated } = useAuthSession();
+
   return (
     <div
       ref={menuRef}
@@ -27,6 +30,35 @@ const HeaderMobileMenu = ({ menuRef, links, onNavigate }: HeaderMobileMenuProps)
           {link.label}
         </Link>
       ))}
+
+      <div className="mt-3 grid grid-cols-1 gap-2 border-t border-[#efe4d6] pt-3">
+        {isAuthenticated ? (
+          <Link
+            to="/commerce/profile"
+            className="nav-link block rounded-xl bg-[#fff8ef] px-3 py-3 text-center font-medium"
+            onClick={onNavigate}
+          >
+            Mi cuenta
+          </Link>
+        ) : (
+          <>
+            <Link
+              to="/commerce/login"
+              className="nav-link block rounded-xl bg-[#fff8ef] px-3 py-3 text-center font-medium"
+              onClick={onNavigate}
+            >
+              Iniciar sesión
+            </Link>
+            <Link
+              to="/commerce/login?mode=register"
+              className="nav-link block rounded-xl bg-ink px-3 py-3 text-center font-medium text-white"
+              onClick={onNavigate}
+            >
+              Crear cuenta
+            </Link>
+          </>
+        )}
+      </div>
     </div>
   );
 };

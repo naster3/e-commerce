@@ -28,3 +28,6 @@ export const PROMO_UTILITY_MESSAGES = [
 
 export const HEADER_ICON_BUTTON_CLASS =
   'icon-button header-icon-button relative inline-flex h-11 w-11 items-center justify-center rounded-full border border-[#d8cdc0] bg-white text-ink shadow-sm';
+
+export const HEADER_ACCOUNT_BUTTON_CLASS =
+  'inline-flex h-11 items-center justify-center rounded-full border border-[#d8cdc0] bg-white px-4 text-sm font-medium text-ink shadow-sm transition hover:border-[#c9b8a2] hover:bg-[#fff9f1]';
