@@ -1,12 +1,19 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
 
 const baseURL = process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:5173';
 const reuseExistingServer = !process.env.CI;
+const configDir = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(configDir, '..');
+const pythonPath = process.env.PYTHONPATH
+  ? `${repoRoot}${path.delimiter}${process.env.PYTHONPATH}`
+  : repoRoot;
 const backendCommand =
   process.env.PLAYWRIGHT_BACKEND_COMMAND ||
   (process.platform === 'win32'
-    ? '..\\.venv\\Scripts\\python.exe ..\\monolith_fastapi\\run.py'
-    : 'python ../monolith_fastapi/run.py');
+    ? '..\\.venv\\Scripts\\python.exe -m monolith_fastapi.run'
+    : 'python -m monolith_fastapi.run');
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -42,6 +49,7 @@ export default defineConfig({
         DATABASE_URL:
           process.env.DATABASE_URL ||
           'sqlite:///C:/Users/manue/OneDrive/Documentos/Code/e-commerce/e-commerce/.runtime/data/playwright_web.db',
+        PYTHONPATH: pythonPath,
         MONOLITH_STRICT_STARTUP: process.env.MONOLITH_STRICT_STARTUP || 'false',
         MONOLITH_DEBUG: process.env.MONOLITH_DEBUG || 'false',
         MONOLITH_HOST: '127.0.0.1',

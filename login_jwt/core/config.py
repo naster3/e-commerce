@@ -1,8 +1,8 @@
 import os
 import secrets
 import sys
-from pathlib import Path
 from datetime import timedelta
+from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 if str(ROOT_DIR) not in sys.path:
@@ -18,6 +18,12 @@ SQLITE_DEV = "sqlite:///" + str(SERVICE_ROOT / "todo_dev.db")
 SQLITE_TEST = "sqlite:///" + str(SERVICE_ROOT / "todo_test.db")
 SQLITE_PROD = "sqlite:///" + str(SERVICE_ROOT / "todo_prod.db")
 POSTGRES_PROD = "postgresql+psycopg://postgres:postgres@localhost:5432/login_jwt"
+DEFAULT_LOCAL_CORS_ORIGINS = (
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:4173",
+    "http://127.0.0.1:4173",
+)
 
 
 def _app_env(default: str = "development") -> str:
@@ -28,11 +34,18 @@ def _app_env(default: str = "development") -> str:
     )
 
 
+def _cors_origins(default: tuple[str, ...] = ()) -> list[str]:
+    raw_value = os.getenv("CORS_ORIGINS", "")
+    if not raw_value.strip():
+        return list(default)
+
+    return [origin.strip() for origin in raw_value.split(",") if origin.strip()]
+
+
 class Config:
     """Base configuration with default settings."""
     ENV_NAME = "production"
-    
-    # Security Keys
+
     SECRET_KEY = get_secret_strict(
         'SECRET_KEY',
         default_dev="",
@@ -43,57 +56,30 @@ class Config:
         default_dev=get_secret('JWT_SECRET', default=""),
         environment=_app_env("development"),
     )
-    
-    # Password Hashing
+
     BCRYPT_LOG_ROUNDS = 12
-    
-    # JWT Configuration
-    JWT_TOKEN_LOCATION = ['headers']
-    JWT_HEADER_NAME = 'Authorization'
-    JWT_HEADER_TYPE = 'Bearer'
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=1)
     JWT_REFRESH_TOKEN_EXPIRES = timedelta(days=30)
     JWT_ALGORITHM = 'HS256'
-    JWT_ERROR_MESSAGE_KEY = 'message'
-    JWT_IDENTITY_CLAIM = 'sub'
-    JWT_DECODE_ALGORITHMS = ['HS256']
-    # Legacy token expiration (deprecated - use JWT_ACCESS_TOKEN_EXPIRES)
-    TOKEN_EXPIRE_HOURS = 1
-    TOKEN_EXPIRE_MINUTES = 0
-    
-    # Database
-    SQLALCHEMY_TRACK_MODIFICATIONS = False
     SQLALCHEMY_ECHO = False
-    
-    # Runtime / JSON behavior
     HOST = os.getenv("APP_HOST", os.getenv("HOST", "127.0.0.1"))
     PORT = int(os.getenv("APP_PORT", os.getenv("PORT", "5000")))
-    PRESERVE_CONTEXT_ON_EXCEPTION = False
-    JSON_SORT_KEYS = False
-    
-    # Swagger/API Documentation
-    SWAGGER_UI_DOC_EXPANSION = "list"
-    RESTX_MASK_SWAGGER = False
-    RESTX_VALIDATE = True
-    
-    # Pagination
-    ITEMS_PER_PAGE = 10
-    MAX_ITEMS_PER_PAGE = 100
-    
+    CORS_ORIGINS = _cors_origins()
+
     @staticmethod
     def validate_config():
         """Validate critical configuration values."""
         errors = []
-        
+
         if not Config.SECRET_KEY:
             errors.append("SECRET_KEY environment variable is required")
-        
+
         if not Config.JWT_SECRET_KEY:
             errors.append("JWT_SECRET_KEY environment variable is required")
-        
+
         if Config.SECRET_KEY == "open sesame":
             errors.append("SECRET_KEY must be changed from default value")
-        
+
         if errors:
             raise ValueError(
                 "Configuration validation failed:\n" + "\n".join(f"- {e}" for e in errors)
@@ -105,21 +91,14 @@ class DevelopmentConfig(Config):
     ENV_NAME = "development"
     DEBUG = True
     TESTING = False
-    
-    # More lenient security for development
+
     BCRYPT_LOG_ROUNDS = 4
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(minutes=60)
     JWT_REFRESH_TOKEN_EXPIRES = timedelta(days=7)
-    
-    # Legacy
-    TOKEN_EXPIRE_MINUTES = 60
-    TOKEN_EXPIRE_HOURS = 0
-    
-    # Database
     SQLALCHEMY_DATABASE_URI = os.getenv("DATABASE_URL", SQLITE_DEV)
-    SQLALCHEMY_ECHO = True  # Log SQL queries in development
-    
-    # Default keys for development (NEVER use in production)
+    SQLALCHEMY_ECHO = True
+    CORS_ORIGINS = _cors_origins(DEFAULT_LOCAL_CORS_ORIGINS)
+
     SECRET_KEY = get_secret_strict(
         'SECRET_KEY',
         default_dev='dev-secret-key-' + secrets.token_hex(16),
@@ -142,28 +121,16 @@ class TestingConfig(Config):
     ENV_NAME = "testing"
     TESTING = True
     DEBUG = True
-    
-    # Fast hashing for tests
+
     BCRYPT_LOG_ROUNDS = 4
-    
-    # Short-lived tokens for testing
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(minutes=5)
     JWT_REFRESH_TOKEN_EXPIRES = timedelta(minutes=10)
-    
-    # Legacy
-    TOKEN_EXPIRE_MINUTES = 5
-    TOKEN_EXPIRE_HOURS = 0
-    
-    # In-memory database for tests
     SQLALCHEMY_DATABASE_URI = SQLITE_TEST
-    
-    # Disable CSRF for testing
-    WTF_CSRF_ENABLED = False
-    
-    # Test keys
+    CORS_ORIGINS = _cors_origins(DEFAULT_LOCAL_CORS_ORIGINS)
+
     SECRET_KEY = 'test-secret-key-with-min-32-bytes-length'
     JWT_SECRET_KEY = 'test-jwt-secret-key-with-min-32-bytes'
-    
+
     @staticmethod
     def validate_config():
         """Testing doesn't require strict validation."""
@@ -175,28 +142,13 @@ class ProductionConfig(Config):
     ENV_NAME = "production"
     DEBUG = False
     TESTING = False
-    
-    # Strong security settings
+
     BCRYPT_LOG_ROUNDS = 13
     JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=1)
     JWT_REFRESH_TOKEN_EXPIRES = timedelta(days=30)
-    
-    # Legacy
-    TOKEN_EXPIRE_HOURS = 1
-    TOKEN_EXPIRE_MINUTES = 0
-    
-    # Database
     SQLALCHEMY_DATABASE_URI = os.getenv("DATABASE_URL", POSTGRES_PROD)
-    
-    # Production runtime settings
-    PRESERVE_CONTEXT_ON_EXCEPTION = True
-    
-    # Security Headers
-    SESSION_COOKIE_SECURE = True
-    SESSION_COOKIE_HTTPONLY = True
-    SESSION_COOKIE_SAMESITE = 'Lax'
-    
-    # Force validation in production
+    CORS_ORIGINS = _cors_origins()
+
     @staticmethod
     def validate_config():
         """Strict validation for production environment."""

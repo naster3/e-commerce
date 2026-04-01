@@ -2,27 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AxiosError } from 'axios';
 import { Link, useNavigate } from 'react-router-dom';
 import SectionHeading from '../SectionHeading';
-import {
-  clearAuthSession,
-  getAccessToken,
-  getRefreshToken,
-} from '../../shared/authStorage';
-import apiClient from '../../shared/apiClient';
-
-type UserProfileData = {
-  id?: string | number;
-  username?: string;
-  email?: string;
-  first_name?: string;
-  last_name?: string;
-  is_active?: boolean;
-  created_at?: string;
-  last_login?: string;
-};
-
-type MeResponse = {
-  user?: UserProfileData;
-};
+import authService, { type UserProfileData } from '../../shared/services/authService';
 
 const formatDate = (value?: string): string => {
   if (!value) return 'N/A';
@@ -56,19 +36,12 @@ const UserProfile = () => {
   const fetchUserData = useCallback(async () => {
     try {
       setLoading(true);
-      const token = getAccessToken();
-      if (!token) {
-        navigate('/commerce/login', { replace: true });
-        return;
-      }
-
-      const response = await apiClient.get<MeResponse>('/auth/me');
-      setUser(response.data.user || null);
+      const currentUser = await authService.getCurrentUser();
+      setUser(currentUser);
       setError(null);
     } catch (err: unknown) {
       const axiosError = err as AxiosError;
       if (axiosError.response?.status === 401) {
-        clearAuthSession();
         navigate('/commerce/login', { replace: true });
         return;
       }
@@ -88,12 +61,10 @@ const UserProfile = () => {
     if (!confirmed) return;
 
     try {
-      const refreshToken = getRefreshToken();
-      await apiClient.post('/auth/logout', { refresh_token: refreshToken });
+      await authService.logout();
     } catch (err: unknown) {
       console.error('Logout error:', err);
     } finally {
-      clearAuthSession();
       navigate('/commerce/login', { replace: true });
     }
   }, [navigate]);

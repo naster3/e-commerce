@@ -1,5 +1,7 @@
+import { createReadStream } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { createClient } from '@sanity/client';
 import products from '../seed/seed-data.js';
 
 const loadEnvFile = async () => {
@@ -38,10 +40,60 @@ if (!token) {
 }
 
 const endpoint = `https://${projectId}.api.sanity.io/v${apiVersion}/data/mutate/${dataset}`;
+const client = createClient({
+  projectId,
+  dataset,
+  apiVersion,
+  token,
+  useCdn: false,
+});
+const assetCache = new Map();
+
+const uploadLocalImage = async (relativePath) => {
+  if (!relativePath) {
+    return null;
+  }
+
+  if (assetCache.has(relativePath)) {
+    return assetCache.get(relativePath);
+  }
+
+  const fileUrl = new URL(relativePath, import.meta.url);
+  const filename = fileURLToPath(fileUrl).split(/[/\\]/).pop() || 'fashion-image.jpg';
+  const asset = await client.assets.upload('image', createReadStream(fileURLToPath(fileUrl)), {
+    filename,
+  });
+  assetCache.set(relativePath, asset);
+  return asset;
+};
+
+const buildProductDocument = async (product) => {
+  const imageRefs = await Promise.all(
+    (product.localImages || []).map(async (relativePath, index) => {
+      const asset = await uploadLocalImage(relativePath);
+      return asset
+        ? {
+            _key: `${product._id}-${index + 1}`,
+            _type: 'image',
+            asset: {
+              _type: 'reference',
+              _ref: asset._id,
+            },
+          }
+        : null;
+    }),
+  );
+
+  return {
+    ...product,
+    images: imageRefs.filter(Boolean),
+  };
+};
 
 const run = async () => {
   console.log(`Seeding ${products.length} products into ${projectId}/${dataset}...`);
-  const mutations = products.map((product) => ({ createIfNotExists: product }));
+  const productDocuments = await Promise.all(products.map((product) => buildProductDocument(product)));
+  const mutations = productDocuments.map(({ localImages, ...product }) => ({ createOrReplace: product }));
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: {
@@ -57,9 +109,11 @@ const run = async () => {
   }
 
   const result = await response.json();
-  result?.results?.forEach((item) => {
-    const name = item?.document?.name || item?.id;
-    console.log(`? ${name}`);
+  result?.results?.forEach((item, index) => {
+    const source = productDocuments[index];
+    const name = source?.name || item?.document?.name || item?.id || `product-${index + 1}`;
+    const action = item?.operation || 'processed';
+    console.log(`- ${action}: ${name}`);
   });
 
   console.log('Done.');

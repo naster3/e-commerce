@@ -25,6 +25,13 @@ let lastSnapshot: AuthSessionSnapshot = {
 };
 
 function getAuthSessionSnapshot(): AuthSessionSnapshot {
+  /**
+   * Reuse the previous snapshot object when neither token nor user changed.
+   *
+   * `useSyncExternalStore` works best when equal external state can return the
+   * same object reference; otherwise React consumers would re-render on every
+   * subscription ping even if the auth session is unchanged.
+   */
   const accessToken = getAccessToken();
   const user = getStoredUser();
   const userKey = user ? JSON.stringify(user) : 'null';

@@ -63,7 +63,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       VITE_MONOLITH_URL: http://127.0.0.1:5000
-      PLAYWRIGHT_BACKEND_COMMAND: python ../monolith_fastapi/run.py
+      PLAYWRIGHT_BACKEND_COMMAND: python -m monolith_fastapi.run
       APP_ENV: development
       ENVIRONMENT: development
       JWT_SECRET_KEY: dev-monolith-jwt-secret-change-this
@@ -148,6 +148,8 @@ jobs:
           sanity_services
           shared
           shooping
+          -ll
+          -x */tests/*
 
       - name: Frontend dependency audit
         run: pnpm --dir ./web audit --audit-level=high

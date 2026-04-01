@@ -48,10 +48,14 @@ class User(TimestampMixin, Base):
         cascade="all, delete-orphan",
     )
 
-    def set_password(self, password: str) -> None:
+    def set_password(self, password: str, *, rounds: int = 12) -> None:
         if not password or len(password) < 8:
             raise ValueError("Password must be at least 8 characters long")
-        self.password_hash = bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+        normalized_rounds = max(4, int(rounds))
+        self.password_hash = bcrypt.hashpw(
+            password.encode("utf-8"),
+            bcrypt.gensalt(rounds=normalized_rounds),
+        ).decode("utf-8")
         self.password_changed_at = datetime.now(timezone.utc)
 
     def check_password(self, password: str) -> bool:

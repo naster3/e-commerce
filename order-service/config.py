@@ -60,7 +60,7 @@ class Config:
     API_DESCRIPTION = "API para gestion de ordenes de e-commerce"
 
     DEBUG = os.getenv("APP_DEBUG", os.getenv("DEBUG", "False")).lower() == "true"
-    HOST = os.getenv("APP_HOST", os.getenv("HOST", "0.0.0.0"))
+    HOST = os.getenv("APP_HOST", os.getenv("HOST", "127.0.0.1"))
     PORT = int(os.getenv("APP_PORT", os.getenv("PORT", "5002")))
     CORS_ORIGINS = os.getenv("CORS_ORIGINS", DEFAULT_CORS_ORIGINS).split(",")
 

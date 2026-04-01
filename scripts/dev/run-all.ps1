@@ -151,13 +151,20 @@ $supervisor = Start-Process `
     -RedirectStandardError $supervisorStderr `
     -PassThru
 
-$waitUntil = (Get-Date).AddSeconds(10)
+$waitUntil = (Get-Date).AddSeconds(30)
 while ((Get-Date) -lt $waitUntil -and -not (Test-Path $pidFile)) {
+    if ($supervisor.HasExited) {
+        break
+    }
     Start-Sleep -Milliseconds 250
 }
 
 if (-not (Test-Path $pidFile)) {
-    Write-Error "El supervisor no genero $pidFile. Revisa $supervisorStderr"
+    $diagnostic = "El supervisor no genero $pidFile dentro del tiempo esperado. Revisa $supervisorStderr"
+    if ($supervisor.HasExited) {
+        $diagnostic = "$diagnostic. El proceso termino con codigo $($supervisor.ExitCode)."
+    }
+    Write-Error $diagnostic
 }
 
 $payload = Get-Content $pidFile -Raw | ConvertFrom-Json

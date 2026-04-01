@@ -1,5 +1,10 @@
+import type { AxiosRequestConfig } from 'axios';
 import apiClient from '../apiClient';
-import { setAuthSession } from '../authStorage';
+import {
+  clearAuthSession,
+  getRefreshToken,
+  setAuthSession,
+} from '../authStorage';
 
 export type AuthUser = Record<string, unknown>;
 
@@ -20,6 +25,27 @@ export type LoginResponse = {
   access_token: string;
   refresh_token: string;
   user: AuthUser;
+};
+
+export type RefreshResponse = {
+  access_token: string;
+  refresh_token: string;
+  token_type: string;
+};
+
+export type UserProfileData = {
+  id?: string | number;
+  username?: string;
+  email?: string;
+  first_name?: string;
+  last_name?: string;
+  is_active?: boolean;
+  created_at?: string;
+  last_login?: string;
+};
+
+export type MeResponse = {
+  user?: UserProfileData;
 };
 
 const authService = {
@@ -44,6 +70,66 @@ const authService = {
       user: response.data.user,
     });
     return response.data;
+  },
+
+  async refreshSession(refreshToken: string): Promise<RefreshResponse> {
+    /**
+     * This method is intentionally explicit even though `apiClient` can refresh
+     * sessions automatically. It gives the rest of the frontend one canonical
+     * place to express "rotate my credentials now" without reimplementing the
+     * auth contract.
+     */
+    const requestConfig = {
+      headers: {
+        Authorization: `Bearer ${refreshToken}`,
+      },
+      skipAuthRefresh: true,
+    } as AxiosRequestConfig & { skipAuthRefresh: true };
+    const response = await apiClient.post<RefreshResponse>('/auth/refresh', undefined, {
+      ...requestConfig,
+    });
+    setAuthSession({
+      accessToken: response.data.access_token,
+      refreshToken: response.data.refresh_token,
+    });
+    return response.data;
+  },
+
+  async getCurrentUser(): Promise<UserProfileData | null> {
+    /**
+     * `/auth/me` is also treated as a storage synchronization point.
+     *
+     * If the backend returns updated profile data, we persist it immediately so
+     * shells and protected layouts observe the same user snapshot.
+     */
+    const response = await apiClient.get<MeResponse>('/auth/me');
+    const user = response.data.user || null;
+
+    setAuthSession({ user });
+    return user;
+  },
+
+  async logout(): Promise<void> {
+    /**
+     * Logout always clears local session state, even if the network call fails.
+     *
+     * The backend revocation is still attempted first so the active refresh
+     * token can be invalidated, but the browser must never keep stale tokens
+     * just because the final logout request was interrupted.
+     */
+    const refreshToken = getRefreshToken();
+
+    try {
+      await apiClient.post(
+        '/auth/logout',
+        refreshToken ? { refresh_token: refreshToken } : {},
+        {
+          skipAuthRefresh: true,
+        } as AxiosRequestConfig & { skipAuthRefresh: true }
+      );
+    } finally {
+      clearAuthSession();
+    }
   },
 
   /**

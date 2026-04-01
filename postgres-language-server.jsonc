@@ -1,0 +1,17 @@
+{
+  // Workspace configuration for PostgreSQL-oriented SQL files.
+  // No live database connection is required for syntax-focused linting.
+  "files": {
+    "includes": [
+      "login_jwt/**/*.sql",
+      "order-service/**/*.sql",
+      "payment-service/**/*.sql"
+    ],
+    "excludes": [
+      "**/.git/**",
+      "**/.venv/**",
+      "**/node_modules/**",
+      "**/__pycache__/**"
+    ]
+  }
+}

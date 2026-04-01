@@ -1,24 +1,72 @@
 # Migration Guide
 
-Este archivo se conserva solo como nota historica.
+Esta guia se conserva como referencia historica de la migracion de `login_jwt`
+hacia FastAPI. No describe una migracion pendiente; documenta el estado al que
+ya llego el servicio.
 
-La migracion desde el layout legacy hacia FastAPI ya esta cerrada en `login_jwt`. La estructura que hoy manda es:
+## Resultado de la migracion
+
+- La capa activa del servicio es FastAPI.
+- No existe una aplicacion Flask en uso.
+- La composicion HTTP vive en `login_jwt/fastapi/api/`.
+- Los wrappers legacy se conservan para no romper imports antiguos ni tests.
+
+## Estructura vigente
 
 ```text
 login_jwt/
-├── app.py
-├── fastapi/
-├── core/
-├── domain/
-├── postman/
-└── tests/
+|-- app.py                     # wrapper legacy -> entrypoints.app
+|-- fastapi_app.py             # wrapper legacy -> entrypoints.fastapi_app
+|-- config.py                  # wrapper legacy -> entrypoints.config
+|-- entrypoints/
+|   |-- app.py                 # bootstrap y compatibilidad de arranque
+|   |-- config.py              # wrapper tipado hacia core.config
+|   `-- fastapi_app.py         # alias legacy del app factory
+|-- core/
+|   `-- config.py              # configuracion canonica del servicio
+|-- fastapi/
+|   |-- api/
+|   |   |-- app.py             # composicion FastAPI
+|   |   `-- routers/           # rutas canonicas del servicio
+|   |-- app.py                 # wrapper legacy -> fastapi.api.app
+|   |-- dependencies.py
+|   |-- http.py
+|   |-- models.py
+|   |-- schemas.py
+|   |-- security.py
+|   `-- services.py
+|-- docs/
+|-- migrations/
+|-- postman/
+`-- tests/
 ```
 
-Puntos importantes:
+## Decisiones que quedaron fijas
 
-- No existe ya una capa activa basada en Flask.
-- Las rutas canonicas viven en `login_jwt/fastapi/routers/`.
-- `fastapi_app.py` solo existe como alias de compatibilidad.
-- Las referencias antiguas a `routes/`, `utils/` y a una app de tareas ya no aplican.
+- `login_jwt/fastapi/api/routers/` es la ubicacion canonica de rutas.
+- `login_jwt/fastapi/routers/` existe solo como capa de compatibilidad.
+- `login_jwt/core/config.py` es la fuente de verdad para configuracion.
+- `login_jwt/entrypoints/` agrupa arranque, aliases y wrappers historicos.
+- Los contratos del servicio siguen expuestos bajo `/auth/*`.
 
-Si necesitas ejecutar el servicio, usa `../README.md` como fuente de verdad.
+## Piezas legacy que siguen presentes
+
+- `login_jwt/app.py`
+- `login_jwt/fastapi_app.py`
+- `login_jwt/config.py`
+- `login_jwt/fastapi/app.py`
+- `login_jwt/fastapi/routers/*`
+
+Esos archivos no son la implementacion principal. Existen para mantener
+compatibilidad con imports previos, entrypoints externos y tests del monorepo.
+
+## Que ya no aplica
+
+- Referencias a una app Flask activa.
+- Rutas canonicas en `login_jwt/fastapi/routers/`.
+- Estructuras antiguas como `routes/`, `utils/` o `domain/` dentro del servicio.
+
+## Fuente de verdad operativa
+
+Para ejecucion, variables de entorno y contrato HTTP, usa como referencia
+principal `../README.md`.

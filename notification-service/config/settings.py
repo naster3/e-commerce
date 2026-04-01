@@ -1,5 +1,6 @@
 import os
 import sys
+import tempfile
 from typing import Dict, List
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -31,7 +32,7 @@ class Settings:
         environment=APP_ENV,
     )
     DEBUG: bool = os.getenv("APP_DEBUG", os.getenv("DEBUG", "true" if APP_ENV == "development" else "false")).lower() == "true"
-    HOST: str = os.getenv("APP_HOST", os.getenv("HOST", "0.0.0.0"))
+    HOST: str = os.getenv("APP_HOST", os.getenv("HOST", "127.0.0.1"))
     PORT: int = int(os.getenv("APP_PORT", os.getenv("PORT", "8000")))
 
     _SERVICE_ROOT: Path = Path(__file__).resolve().parent.parent
@@ -99,7 +100,10 @@ class Settings:
     )  # 1m, 5m, 15m, 1h, 2h
     
     # Observability
-    PROMETHEUS_MULTIPROC_DIR: str = os.getenv('PROMETHEUS_MULTIPROC_DIR', '/tmp')
+    PROMETHEUS_MULTIPROC_DIR: str = os.getenv(
+        'PROMETHEUS_MULTIPROC_DIR',
+        tempfile.gettempdir(),
+    )
     OTEL_EXPORTER_OTLP_ENDPOINT: str = os.getenv('OTEL_EXPORTER_OTLP_ENDPOINT', '')
     
     # CORS

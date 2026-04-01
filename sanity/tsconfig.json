@@ -4,6 +4,7 @@
     "moduleResolution": "Bundler",
     "target": "ES2022",
     "jsx": "react-jsx",
+    "noEmit": true,
     "allowJs": true,
     "checkJs": false,
     "resolveJsonModule": true,

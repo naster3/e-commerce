@@ -10,12 +10,17 @@ services:
     ports:
       - "5000:5000"
     environment:
-      APP_ENV: production
-      APP_HOST: 0.0.0.0
-      APP_PORT: 5000
-      SECRET_KEY: ${SECRET_KEY:-change-me}
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-me-too}
+      APP_ENV: ${APP_ENV:-production}
+      APP_HOST: ${APP_HOST:-0.0.0.0}
+      APP_PORT: ${APP_PORT:-5000}
+      AUTH_AUTO_CREATE_SCHEMA: ${AUTH_AUTO_CREATE_SCHEMA:-true}
+      SECRETS_PROVIDER: ${SECRETS_PROVIDER:-env}
+      SECRETS_STRICT: ${SECRETS_STRICT:-false}
+      SECRETS_ALLOW_FALLBACK: ${SECRETS_ALLOW_FALLBACK:-true}
+      SECRET_KEY: ${SECRET_KEY:-replace-with-a-long-random-secret}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-replace-with-a-different-long-random-secret}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-auth_user}:${POSTGRES_PASSWORD:-auth_password}@db:5432/${POSTGRES_DB:-auth_db}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000}
     depends_on:
       db:
         condition: service_healthy

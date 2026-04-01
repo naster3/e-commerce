@@ -1,7 +1,4 @@
-"""Compatibility wrapper for legacy imports.
+"""Compatibility wrapper for legacy ``login_jwt.config`` imports."""
 
-Use `core.config` for new code.
-"""
-
-from core.config import *  # noqa: F401,F403
+from login_jwt.entrypoints.config import *  # noqa: F401,F403
 

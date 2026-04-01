@@ -1,3 +1,18 @@
+const LOOKBOOK_IMAGES = {
+  heroWoman: '../seed/assets/hero-woman-neutral.jpg',
+  crochetLook: '../seed/assets/crochet-look.jpg',
+  menswearStudio: '../seed/assets/menswear-studio.jpg',
+  leatherBagEditorial: '../seed/assets/leather-bag-editorial.jpg',
+  designerSneakersStudio: '../seed/assets/designer-sneakers-studio.jpg',
+  purpleJacketEditorial: '../seed/assets/purple-jacket-editorial.jpg',
+  floralDressNeutral: '../seed/assets/floral-dress-neutral.jpg',
+  silkDressNeutral: '../seed/assets/silk-dress-neutral.jpg',
+  beigeStudioStrapless: '../seed/assets/beige-studio-strapless.jpg',
+  beigeSuitEditorial: '../seed/assets/beige-suit-editorial.jpg',
+  beigeKnitLounge: '../seed/assets/beige-knit-lounge.jpg',
+  moodyJacketPortrait: '../seed/assets/moody-jacket-portrait.jpg',
+};
+
 export default [
   {
     _id: 'product-runner-pro',
@@ -17,6 +32,7 @@ export default [
     isFeatured: true,
     createdAt: '2026-02-02T10:00:00.000Z',
     images: [],
+    localImages: [LOOKBOOK_IMAGES.designerSneakersStudio],
   },
   {
     _id: 'product-urban-classic',
@@ -36,6 +52,7 @@ export default [
     isFeatured: false,
     createdAt: '2026-02-01T10:00:00.000Z',
     images: [],
+    localImages: [LOOKBOOK_IMAGES.silkDressNeutral],
   },
   {
     _id: 'product-trail-max',
@@ -55,6 +72,7 @@ export default [
     isFeatured: true,
     createdAt: '2026-01-31T10:00:00.000Z',
     images: [],
+    localImages: [LOOKBOOK_IMAGES.moodyJacketPortrait],
   },
   {
     _id: 'product-street-flex',
@@ -74,6 +92,7 @@ export default [
     isFeatured: false,
     createdAt: '2026-01-30T10:00:00.000Z',
     images: [],
+    localImages: [LOOKBOOK_IMAGES.beigeStudioStrapless],
   },
   {
     _id: 'product-court-ace',
@@ -93,6 +112,7 @@ export default [
     isFeatured: false,
     createdAt: '2026-01-29T10:00:00.000Z',
     images: [],
+    localImages: [LOOKBOOK_IMAGES.designerSneakersStudio],
   },
   {
     _id: 'product-cloud-walk',
@@ -112,6 +132,7 @@ export default [
     isFeatured: false,
     createdAt: '2026-01-28T10:00:00.000Z',
     images: [],
+    localImages: [LOOKBOOK_IMAGES.beigeSuitEditorial],
   },
   {
     _id: 'product-mini-sprint',
@@ -131,6 +152,7 @@ export default [
     isFeatured: true,
     createdAt: '2026-01-27T10:00:00.000Z',
     images: [],
+    localImages: [LOOKBOOK_IMAGES.beigeKnitLounge],
   },
   {
     _id: 'product-school-step',
@@ -150,6 +172,7 @@ export default [
     isFeatured: false,
     createdAt: '2026-01-26T10:00:00.000Z',
     images: [],
+    localImages: [LOOKBOOK_IMAGES.moodyJacketPortrait],
   },
   {
     _id: 'product-hiker-lite',
@@ -169,6 +192,7 @@ export default [
     isFeatured: false,
     createdAt: '2026-01-25T10:00:00.000Z',
     images: [],
+    localImages: [LOOKBOOK_IMAGES.leatherBagEditorial],
   },
   {
     _id: 'product-studio-knit',
@@ -188,6 +212,7 @@ export default [
     isFeatured: true,
     createdAt: '2026-01-24T10:00:00.000Z',
     images: [],
+    localImages: [LOOKBOOK_IMAGES.beigeStudioStrapless],
   },
   {
     _id: 'product-sport-sandal',
@@ -207,6 +232,7 @@ export default [
     isFeatured: false,
     createdAt: '2026-01-23T10:00:00.000Z',
     images: [],
+    localImages: [LOOKBOOK_IMAGES.crochetLook],
   },
   {
     _id: 'product-daily-slip',
@@ -226,5 +252,6 @@ export default [
     isFeatured: false,
     createdAt: '2026-01-22T10:00:00.000Z',
     images: [],
+    localImages: [LOOKBOOK_IMAGES.designerSneakersStudio],
   },
 ];

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import types
 import sys
 from pathlib import Path
 
@@ -28,13 +29,8 @@ def test_payment_fastapi_health_and_missing_idempotency(monkeypatch):
         "DATABASE_URL",
         f"sqlite:///{(ROOT / '.runtime' / 'data' / 'payment_fastapi_test.db').as_posix()}",
     )
-    for name in list(sys.modules.keys()):
-        if name == "app" or name.startswith("app."):
-            sys.modules.pop(name, None)
-
     module = _load_module("test_payment_fastapi_app", ROOT / "payment-service" / "fastapi_app.py")
-    dependencies_module = sys.modules["app.fastapi.dependencies"]
-    monkeypatch.setattr(dependencies_module.payment_auth, "verify_jwt", lambda token: {"user_id": "u1"})
+    monkeypatch.setattr(module.payment_dependencies.payment_auth, "verify_jwt", lambda token: {"user_id": "u1"})
 
     client = TestClient(module.create_app())
 
@@ -55,3 +51,18 @@ def test_payment_fastapi_health_and_missing_idempotency(monkeypatch):
     assert create_response.status_code == 400
     payload = create_response.json()
     assert payload["error"] == "MISSING_IDEMPOTENCY_KEY"
+
+
+def test_payment_fastapi_import_restores_preloaded_app_alias(monkeypatch):
+    monkeypatch.setenv("ENVIRONMENT", "testing")
+    monkeypatch.setenv("JWT_SECRET_KEY", "test-jwt-secret-key-with-min-32-bytes")
+    monkeypatch.setenv("SECRET_KEY", "test-secret-key-with-min-32-bytes")
+
+    preloaded_app = types.ModuleType("app")
+    preloaded_app.__file__ = str(ROOT / "external-app.py")
+    sys.modules["app"] = preloaded_app
+
+    module = _load_module("test_payment_fastapi_app_isolated", ROOT / "payment-service" / "fastapi_app.py")
+
+    assert module.app is not None
+    assert sys.modules.get("app") is preloaded_app

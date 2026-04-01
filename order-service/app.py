@@ -9,16 +9,6 @@ from pathlib import Path
 SERVICE_ROOT = Path(__file__).resolve().parent
 ROOT_DIR = SERVICE_ROOT.parent
 
-def _prioritize_path(path: Path) -> None:
-    path_str = str(path)
-    if path_str in sys.path:
-        sys.path.remove(path_str)
-    sys.path.insert(0, path_str)
-
-
-_prioritize_path(ROOT_DIR)
-_prioritize_path(SERVICE_ROOT)
-
 
 def _load_fastapi_module():
     module_name = "order_service_fastapi_app_module"
@@ -55,7 +45,7 @@ def get_runtime_settings() -> tuple[str, int, bool]:
     return service_config.HOST, service_config.PORT, service_config.DEBUG
 
 
-app = create_app()
+app = _load_fastapi_module().app
 
 
 if __name__ == "__main__":

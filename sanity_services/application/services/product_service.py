@@ -16,7 +16,9 @@ class ProductService:
     PRODUCT_FIELDS = """
         _id,
         _type,
+        brand,
         name,
+        "slug": slug.current,
         price,
         originalPrice,
         category,
@@ -24,6 +26,7 @@ class ProductService:
         reviews,
         stock,
         isFeatured,
+        _createdAt,
         colors,
         sizes,
         description,

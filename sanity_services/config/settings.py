@@ -34,7 +34,7 @@ class Config:
         environment=os.getenv("APP_ENV", os.getenv("ENVIRONMENT", "development")),
     )
     DEBUG = os.getenv("APP_DEBUG", os.getenv("DEBUG", "False")).lower() == "true"
-    HOST = os.getenv("APP_HOST", os.getenv("HOST", "0.0.0.0"))
+    HOST = os.getenv("APP_HOST", os.getenv("HOST", "127.0.0.1"))
     PORT = int(os.getenv("APP_PORT", os.getenv("PORT", 5001)))
 
     # Sanity

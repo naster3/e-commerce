@@ -17,45 +17,21 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 FASTAPI_ROOT = Path(__file__).resolve().parent
 SERVICE_ROOT = FASTAPI_ROOT.parent
 ROOT_DIR = SERVICE_ROOT.parent
-LEGACY_NAMES_TO_PURGE = [
-    "config",
-    "api",
-    "routes",
-    "models",
-    "extensions",
-    "utils",
-    "domain",
-    "application",
-    "infrastructure",
-    "schemas",
-    "services",
-    "validators",
-    "core",
-]
 
-
-def _purge_legacy_aliases() -> None:
-    for alias in list(sys.modules.keys()):
-        if not any(alias == name or alias.startswith(f"{name}.") for name in LEGACY_NAMES_TO_PURGE):
-            continue
-        module = sys.modules.get(alias)
-        module_file = getattr(module, "__file__", "")
-        if module_file and str(ROOT_DIR) in str(module_file):
-            del sys.modules[alias]
-
-
-_purge_legacy_aliases()
-
-for path in (ROOT_DIR, SERVICE_ROOT, FASTAPI_ROOT):
-    path_str = str(path)
-    if path_str not in sys.path:
-        sys.path.insert(0, path_str)
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 
 from shooping.infrastructure import db_config
 from shooping.infrastructure.runtime import bootstrap_background_workers, shutdown_background_workers
+from shooping.fastapi.cart_fastapi_dependencies import (
+    cart_to_response,
+    get_cart_service,
+    handle_error,
+    parse_json_body,
+    require_auth,
+)
+from shooping.fastapi.cart_fastapi_routes import create_cart_router
 from shared.http.asgi import register_trace_middleware
-from cart_fastapi_dependencies import cart_to_response, get_cart_service, handle_error, parse_json_body, require_auth
-from cart_fastapi_routes import create_cart_router
 
 
 logger = logging.getLogger(__name__)

@@ -12,8 +12,6 @@ SERVICE_ROOT = Path(__file__).resolve().parent
 
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
-if str(SERVICE_ROOT) not in sys.path:
-    sys.path.insert(0, str(SERVICE_ROOT))
 
 from shared.runtime import should_auto_create_schema
 
@@ -52,7 +50,7 @@ def create_app():
 
 
 def get_runtime_settings() -> tuple[str, int, bool]:
-    host = os.getenv("APP_HOST", os.getenv("HOST", "0.0.0.0"))
+    host = os.getenv("APP_HOST", os.getenv("HOST", "127.0.0.1"))
     port = int(os.getenv("APP_PORT", os.getenv("PORT", "5000")))
     debug = os.getenv("APP_DEBUG", os.getenv("DEBUG", "true" if _app_env() == "development" else "false")).lower() == "true"
     return host, port, debug

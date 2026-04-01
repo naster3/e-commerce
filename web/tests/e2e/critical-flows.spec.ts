@@ -19,9 +19,9 @@ test('home -> catalogo navigation works', async ({ page }) => {
   await page.goto('/');
 
   await expect(page.getByRole('link', { name: /carrito/i })).toBeVisible();
-  await expect(page.getByPlaceholder(/buscar producto/i)).toBeVisible();
+  await expect(page.getByRole('button', { name: /abrir buscador/i })).toBeVisible();
 
-  await page.getByRole('link', { name: /comprar ahora/i }).click();
+  await page.getByRole('link', { name: /comprar coleccion/i }).click();
   await expect(page).toHaveURL(/\/catalogo$/);
   await expect(page.getByRole('button', { name: /filtros/i })).toBeVisible();
 });
@@ -41,24 +41,24 @@ test('user can register, login, and view profile', async ({ page }) => {
   await page.goto('/commerce/login');
   await expect(page.getByRole('heading', { name: /iniciar sesi/i })).toBeVisible();
 
-  await page.getByRole('button', { name: /^Register$/i }).click();
-  await page.getByPlaceholder('Username').fill(username);
-  await page.getByPlaceholder('Nombre').fill('Playwright');
-  await page.getByPlaceholder('Apellido').fill('User');
-  await page.getByPlaceholder('Email').fill(email);
-  await page.getByPlaceholder('Password', { exact: true }).fill(password);
-  await page.getByPlaceholder('Confirm Password', { exact: true }).fill(password);
-  await page.getByRole('button', { name: /crear cuenta/i }).click();
+  await page.getByRole('button', { name: /crear cuenta/i }).first().click();
+  await page.getByLabel(/^Usuario$/).fill(username);
+  await page.getByLabel(/^Nombre$/).fill('Playwright');
+  await page.getByLabel(/^Apellido$/).fill('User');
+  await page.getByLabel(/^Email$/).fill(email);
+  await page.getByLabel(/^Contraseña$/).fill(password);
+  await page.getByLabel(/confirmar contrase/i).fill(password);
+  await page.locator('form').getByRole('button', { name: /crear cuenta/i }).click();
 
-  await expect(page.getByText(/registro exitoso/i)).toBeVisible();
+  await expect(page.getByText(/cuenta creada correctamente/i)).toBeVisible();
 
-  await page.getByPlaceholder('Email').fill(email);
-  await page.getByPlaceholder('Password', { exact: true }).fill(password);
-  await page.getByRole('button', { name: /entrar/i }).click();
+  await page.getByLabel(/^Email$/).fill(email);
+  await page.getByLabel(/^Contraseña$/).fill(password);
+  await page.locator('form').getByRole('button', { name: /entrar/i }).click();
 
   await expect(page).toHaveURL(/\/commerce\/profile$/);
   await expect(page.getByRole('button', { name: /cerrar sesi/i })).toBeVisible();
-  await expect(page.getByText(email)).toBeVisible();
+  await expect(page.getByText(email).first()).toBeVisible();
 });
 
 test('guest checkout validates and confirms order', async ({ page }) => {
@@ -70,7 +70,7 @@ test('guest checkout validates and confirms order', async ({ page }) => {
   );
 
   await page.goto('/checkout');
-  await expect(page.getByRole('heading', { name: /checkout/i })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /un cierre claro/i })).toBeVisible();
   await expect(page.locator('aside').getByText(/^total final$/i)).toBeVisible();
 
   await page.getByRole('button', { name: /pagar ahora/i }).click();

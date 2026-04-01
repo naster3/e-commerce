@@ -35,4 +35,4 @@ class DatabaseManager:
         try:
             yield session
         finally:
-            session.close()
+            self.SessionLocal.remove()

@@ -21,8 +21,8 @@ DEV_PRODUCTS = [
         "colors": ["Blanco", "Negro"],
         "sizes": ["38", "39", "40", "41", "42"],
         "description": "Sneaker ligera para uso diario con silueta limpia y acabado premium.",
-        "images": [{"asset": {"_id": "dev-image-1", "url": "/placeholder.svg"}}],
-        "image": "/placeholder.svg",
+        "images": [{"asset": {"_id": "dev-image-1", "url": "/images/fashion/designer-sneakers-studio.jpg"}}],
+        "image": "/images/fashion/designer-sneakers-studio.jpg",
     },
     {
         "_id": "dev-product-2",
@@ -40,8 +40,8 @@ DEV_PRODUCTS = [
         "colors": ["Oliva", "Negro"],
         "sizes": ["S", "M", "L", "XL"],
         "description": "Chaqueta urbana de corte recto con look minimalista y textura suave.",
-        "images": [{"asset": {"_id": "dev-image-2", "url": "/placeholder.svg"}}],
-        "image": "/placeholder.svg",
+        "images": [{"asset": {"_id": "dev-image-2", "url": "/images/fashion/purple-jacket-editorial.jpg"}}],
+        "image": "/images/fashion/purple-jacket-editorial.jpg",
     },
     {
         "_id": "dev-product-3",
@@ -59,8 +59,8 @@ DEV_PRODUCTS = [
         "colors": ["Arena", "Negro"],
         "sizes": ["One Size"],
         "description": "Bolso compacto para diario con compartimentos internos y correa ajustable.",
-        "images": [{"asset": {"_id": "dev-image-3", "url": "/placeholder.svg"}}],
-        "image": "/placeholder.svg",
+        "images": [{"asset": {"_id": "dev-image-3", "url": "/images/fashion/leather-bag-editorial.jpg"}}],
+        "image": "/images/fashion/leather-bag-editorial.jpg",
     },
     {
         "_id": "dev-product-4",
@@ -77,9 +77,9 @@ DEV_PRODUCTS = [
         "isFeatured": True,
         "colors": ["Beige", "Negro"],
         "sizes": ["XS", "S", "M", "L"],
-        "description": "Vestido de caída fluida con diseño versátil para día y noche.",
-        "images": [{"asset": {"_id": "dev-image-4", "url": "/placeholder.svg"}}],
-        "image": "/placeholder.svg",
+        "description": "Vestido de caida fluida con diseno versatil para dia y noche.",
+        "images": [{"asset": {"_id": "dev-image-4", "url": "/images/fashion/silk-dress-neutral.jpg"}}],
+        "image": "/images/fashion/silk-dress-neutral.jpg",
     },
 ]
 

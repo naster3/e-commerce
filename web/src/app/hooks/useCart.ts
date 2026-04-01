@@ -17,7 +17,8 @@ import {
   selectCartError,
   selectCartId,
 } from '../slices/cart.slice';
-import { getAccessToken, hasAccessToken } from '../../shared/authStorage';
+import { getAccessToken } from '../../shared/authStorage';
+import { useAuthSession } from '../useAuthSession';
 import { buildGuestCart, clampQty, safeNumber, toMoney } from './cart/guestCartUtils';
 import {
   clearGuestItemsStorage,
@@ -131,7 +132,7 @@ export const useCart = () => {
    * Aquí no dependemos de un contexto separado porque el carrito necesita saber
    * muy rápido si debe actuar sobre backend o sobre storage local.
    */
-  const isAuthenticated = hasAccessToken();
+  const { isAuthenticated } = useAuthSession();
   const accessToken = getAccessToken();
 
   /**

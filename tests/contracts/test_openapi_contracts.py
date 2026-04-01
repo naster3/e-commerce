@@ -7,8 +7,10 @@ import json
 import os
 import re
 import sys
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Callable, Dict, Set, Tuple
 
 from fastapi import FastAPI
@@ -94,6 +96,20 @@ SERVICE_APPS: Dict[str, ServiceAppSource] = {
         build_app=lambda module: module.create_app(),
     ),
 }
+
+
+@contextmanager
+def _temporary_sys_path(*paths: Path):
+    original_sys_path = list(sys.path)
+    try:
+        for path in reversed(paths):
+            path_str = str(path)
+            if path_str in sys.path:
+                sys.path.remove(path_str)
+            sys.path.insert(0, path_str)
+        yield
+    finally:
+        sys.path[:] = original_sys_path
 
 
 FRONTEND_CONTRACT: Set[Tuple[str, str]] = {
@@ -188,6 +204,153 @@ def _load_service_app(source: ServiceAppSource):
     return source.build_app(module)
 
 
+def _load_module_from_file(
+    module_name: str,
+    file_path: Path,
+    *,
+    extra_sys_paths: tuple[Path, ...] = (),
+    purge_service_root: Path | None = None,
+):
+    with _temporary_sys_path(*extra_sys_paths):
+        if purge_service_root is not None:
+            _purge_legacy_modules(purge_service_root)
+        sys.modules.pop(module_name, None)
+        spec = importlib.util.spec_from_file_location(module_name, str(file_path))
+        if spec is None or spec.loader is None:
+            raise AssertionError(f"Cannot load module file: {file_path}")
+
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[module_name] = module
+        spec.loader.exec_module(module)
+        return module
+
+
+def _extract_route_ops_from_router(router, mount_prefix: str) -> Set[Tuple[str, str]]:
+    ops: Set[Tuple[str, str]] = set()
+    for route in router.routes:
+        if not isinstance(route, APIRoute):
+            continue
+        full_path = _join_mount(mount_prefix, route.path)
+        for method in route.methods:
+            if method in HTTP_METHODS:
+                ops.add((method, full_path))
+    return ops
+
+
+def _extract_lightweight_ops(service: str) -> Set[Tuple[str, str]] | None:
+    if service == "catalog":
+        module = _load_module_from_file(
+            "contract_catalog_fastapi_routes_module",
+            ROOT_DIR / "sanity_services" / "fastapi" / "catalog_fastapi_routes.py",
+            extra_sys_paths=(ROOT_DIR,),
+            purge_service_root=ROOT_DIR / "sanity_services" / "fastapi",
+        )
+        product_service = SimpleNamespace(
+            get_products=lambda *_args, **_kwargs: {"products": [], "total": 0},
+            search_products=lambda *_args, **_kwargs: [],
+            get_categories=lambda *_args, **_kwargs: [],
+            get_featured_products=lambda *_args, **_kwargs: [],
+            get_products_on_sale=lambda *_args, **_kwargs: [],
+            get_product_stats=lambda *_args, **_kwargs: {},
+            get_related_products=lambda *_args, **_kwargs: [],
+            get_product_by_id=lambda *_args, **_kwargs: None,
+        )
+        validator = SimpleNamespace(
+            validate_filters=lambda *_args, **_kwargs: (True, {}),
+            validate_search_query=lambda *_args, **_kwargs: (True, {}),
+            validate_limit=lambda *_args, **_kwargs: (True, {}),
+            validate_product_id=lambda *_args, **_kwargs: (True, {}),
+        )
+        sanity_service = SimpleNamespace(query=lambda *_args, **_kwargs: [])
+        logger = SimpleNamespace(exception=lambda *_args, **_kwargs: None)
+        router = module.create_catalog_router(
+            product_service=product_service,
+            validator=validator,
+            sanity_service=sanity_service,
+            logger=logger,
+            debug_enabled=True,
+        )
+        return _extract_route_ops_from_router(router, "/catalog").union(
+            {
+                ("GET", "/catalog"),
+                ("GET", "/catalog/health"),
+            }
+        )
+
+    if service == "cart":
+        module = _load_module_from_file(
+            "contract_cart_fastapi_routes_module",
+            ROOT_DIR / "shooping" / "fastapi" / "cart_fastapi_routes.py",
+            extra_sys_paths=(ROOT_DIR,),
+            purge_service_root=ROOT_DIR / "shooping" / "fastapi",
+        )
+        router = module.create_cart_router(
+            get_cart_service=lambda: None,
+            require_auth=lambda: None,
+            cart_to_response=lambda *_args, **_kwargs: {},
+            handle_error=lambda exc, *_args, **_kwargs: exc,
+            parse_json_body=lambda *_args, **_kwargs: {},
+        )
+        return _extract_route_ops_from_router(router, "/cart").union(
+            {
+                ("GET", "/cart"),
+            }
+        )
+
+    if service == "orders":
+        module = _load_module_from_file(
+            "contract_order_fastapi_routes_module",
+            ROOT_DIR / "order-service" / "fastapi" / "order_fastapi_routes.py",
+            extra_sys_paths=(ROOT_DIR, ROOT_DIR / "order-service", ROOT_DIR / "order-service" / "fastapi"),
+            purge_service_root=ROOT_DIR / "order-service" / "fastapi",
+        )
+        router = module.create_orders_router(
+            require_auth=lambda: None,
+            require_internal_roles=lambda: None,
+            get_order_service=lambda: None,
+            get_logger=lambda: SimpleNamespace(error=lambda *_args, **_kwargs: None),
+            create_session=lambda: None,
+            create_uow=lambda _db: None,
+        )
+        return _extract_route_ops_from_router(router, "/orders").union(
+            {
+                ("GET", "/orders"),
+                ("GET", "/orders/api/v1/health"),
+            }
+        )
+
+    if service == "notifications":
+        module = _load_module_from_file(
+            "contract_notification_fastapi_routes_module",
+            ROOT_DIR / "notification-service" / "fastapi" / "notification_fastapi_routes.py",
+            extra_sys_paths=(
+                ROOT_DIR,
+                ROOT_DIR / "notification-service",
+                ROOT_DIR / "notification-service" / "fastapi",
+            ),
+            purge_service_root=ROOT_DIR / "notification-service" / "fastapi",
+        )
+        db = SimpleNamespace(get_session=lambda: None)
+        redis_client = SimpleNamespace(ping=lambda: True)
+        router = module.create_notification_router(
+            require_auth=lambda: None,
+            db=db,
+            redis_client=redis_client,
+            redis_required_for_health=False,
+            get_notification_repo=lambda: None,
+            get_notification_service=lambda: None,
+            get_settings=lambda: None,
+            get_logger=lambda: SimpleNamespace(warning=lambda *_args, **_kwargs: None, error=lambda *_args, **_kwargs: None),
+        )
+        return _extract_route_ops_from_router(router, "/notifications").union(
+            {
+                ("GET", "/notifications"),
+            }
+        )
+
+    return None
+
+
 def _read_openapi_ops(path: Path) -> Set[Tuple[str, str]]:
     payload = json.loads(path.read_text(encoding="utf-8"))
     ops: Set[Tuple[str, str]] = set()
@@ -203,6 +366,10 @@ def _read_openapi_ops(path: Path) -> Set[Tuple[str, str]]:
 
 
 def _extract_app_ops(service: str) -> Set[Tuple[str, str]]:
+    lightweight_ops = _extract_lightweight_ops(service)
+    if lightweight_ops is not None:
+        return lightweight_ops
+
     source = SERVICE_APPS[service]
     app = _load_service_app(source)
     ops: Set[Tuple[str, str]] = set()

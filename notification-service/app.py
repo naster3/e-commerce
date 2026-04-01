@@ -9,15 +9,8 @@ from pathlib import Path
 ROOT_DIR = Path(__file__).resolve().parents[1]
 SERVICE_ROOT = Path(__file__).resolve().parent
 
-def _prioritize_path(path: Path) -> None:
-    path_str = str(path)
-    if path_str in sys.path:
-        sys.path.remove(path_str)
-    sys.path.insert(0, path_str)
-
-
-_prioritize_path(ROOT_DIR)
-_prioritize_path(SERVICE_ROOT)
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
 
 from shared.runtime import should_auto_create_schema
 
@@ -74,7 +67,7 @@ def get_runtime_settings() -> tuple[str, int, bool]:
     return settings.HOST, settings.PORT, settings.DEBUG
 
 
-app = create_app()
+app = _load_fastapi_module().app
 
 
 if __name__ == "__main__":

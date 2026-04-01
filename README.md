@@ -26,6 +26,14 @@ Monorepo de e-commerce con frontend React + Vite, Sanity Studio y gateway FastAP
 pnpm run dev:all
 ```
 
+Ese supervisor levanta servidores de desarrollo reales:
+
+- `web` con Vite en `5173`
+- `sanity` en modo Studio en `3333`
+- gateway FastAPI en `5000`
+
+No requiere builds previos de `web/dist` ni `sanity/dist`, pero si requiere `pnpm` disponible en `PATH`.
+
 URLs esperadas:
 
 - Frontend: [http://localhost:5173](http://localhost:5173)
@@ -47,6 +55,13 @@ pnpm run dev:all:stop
 ### Levantar solo el gateway FastAPI
 
 ```bash
+.\.venv\Scripts\python.exe monolith_fastapi\run.py
+```
+
+Por defecto escucha en [http://localhost:5000](http://localhost:5000). Si necesitas otro puerto:
+
+```bash
+set MONOLITH_PORT=8001
 .\.venv\Scripts\python.exe monolith_fastapi\run.py
 ```
 
