@@ -60,6 +60,17 @@ def is_idempotency_conflict(exc: ValueError) -> bool:
     return "idempotencia" in message or "idempotency" in message
 
 
+def is_domain_conflict(exc: Exception) -> bool:
+    conflict_class_names = {
+        "DomainException",
+        "InvalidOrderStateTransition",
+        "OrderAlreadyCancelled",
+        "OrderCannotBeCancelled",
+        "InvalidOrderTotal",
+    }
+    return any(base.__name__ in conflict_class_names for base in type(exc).__mro__)
+
+
 def parse_positive_int_query_param(
     request: Request,
     name: str,

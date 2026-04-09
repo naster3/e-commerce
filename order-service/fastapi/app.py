@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 import sys
 import threading
 from dataclasses import dataclass
@@ -36,6 +37,8 @@ SessionFactory = Callable[[], Any]
 UnitOfWorkFactory = Callable[[Any], Any]
 LoggerFactory = Callable[[], Any]
 OrderServiceFactory = Callable[[], Any]
+BackgroundBootstrap = Callable[[Any], Any]
+BackgroundShutdown = Callable[[Any, Any], None]
 
 
 class OrderConfig(Protocol):
@@ -51,6 +54,8 @@ class OrderRuntime:
     get_logger: LoggerFactory
     get_order_service: OrderServiceFactory
     create_orders_router: OrdersRouterFactory
+    bootstrap_background_workers: BackgroundBootstrap
+    shutdown_background_workers: BackgroundShutdown
 
 
 class LazyApplication:
@@ -86,6 +91,8 @@ def _load_runtime() -> OrderRuntime:
     ):
         from config import get_config
         from infrastructure.auth import _auth as loaded_order_auth
+        from infrastructure.runtime import bootstrap_background_workers as bootstrap_background_workers_fn
+        from infrastructure.runtime import shutdown_background_workers as shutdown_background_workers_fn
         from order_fastapi_routes import create_orders_router as create_orders_router_factory
         from order_service_container import create_session as create_session_factory
         from order_service_container import create_uow as create_uow_factory
@@ -100,6 +107,8 @@ def _load_runtime() -> OrderRuntime:
             get_logger=get_logger_factory,
             get_order_service=get_order_service_factory,
             create_orders_router=create_orders_router_factory,
+            bootstrap_background_workers=bootstrap_background_workers_fn,
+            shutdown_background_workers=shutdown_background_workers_fn,
         )
 
 
@@ -131,6 +140,18 @@ def __getattr__(name: str):
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    runtime = get_runtime()
+    logger = runtime.get_logger()
+    state = runtime.bootstrap_background_workers(logger=logger)
+    app.state.background_runtime = state
+    try:
+        yield
+    finally:
+        runtime.shutdown_background_workers(state, logger=logger)
+
+
 def create_app() -> FastAPI:
     runtime = get_runtime()
     require_auth = require_auth_dependency(runtime.order_auth, unauthorized_message="Autenticacion requerida")
@@ -141,6 +162,7 @@ def create_app() -> FastAPI:
         version="1.0.0",
         docs_url="/docs",
         redoc_url=None,
+        lifespan=lifespan,
     )
     register_trace_middleware(app, "order-service")
     app.add_middleware(

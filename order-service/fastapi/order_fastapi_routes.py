@@ -13,6 +13,7 @@ from order_fastapi_helpers import (
     build_internal_status_catalog,
     build_status_catalog,
     get_idempotency_key,
+    is_domain_conflict,
     is_idempotency_conflict,
     json_response,
     parse_json_body,
@@ -122,8 +123,10 @@ def create_orders_router(
             return json_response({"error": "NotFound", "message": str(exc)}, 404)
         except Exception as exc:
             db.rollback()
+            if is_domain_conflict(exc):
+                return json_response({"error": "PaymentConflict", "message": str(exc)}, 409)
             route_logger.error("pay_order failed: %s", exc, exc_info=True)
-            return json_response({"error": "PaymentError", "message": "No fue posible procesar el pago"}, 409)
+            return json_response({"error": "PaymentError", "message": "No fue posible procesar el pago"}, 500)
         finally:
             db.close()
 
@@ -176,8 +179,10 @@ def create_orders_router(
             return json_response({"error": "NotFound", "message": str(exc)}, 404)
         except Exception as exc:
             db.rollback()
+            if is_domain_conflict(exc):
+                return json_response({"error": "ShippingConflict", "message": str(exc)}, 409)
             route_logger.error("ship_order failed: %s", exc, exc_info=True)
-            return json_response({"error": "ShippingError", "message": "No fue posible enviar la orden"}, 409)
+            return json_response({"error": "ShippingError", "message": "No fue posible enviar la orden"}, 500)
         finally:
             db.close()
 
@@ -230,8 +235,10 @@ def create_orders_router(
             return json_response({"error": "NotFound", "message": str(exc)}, 404)
         except Exception as exc:
             db.rollback()
+            if is_domain_conflict(exc):
+                return json_response({"error": "CancellationConflict", "message": str(exc)}, 409)
             route_logger.error("cancel_order failed: %s", exc, exc_info=True)
-            return json_response({"error": "CancellationError", "message": "No fue posible cancelar la orden"}, 409)
+            return json_response({"error": "CancellationError", "message": "No fue posible cancelar la orden"}, 500)
         finally:
             db.close()
 

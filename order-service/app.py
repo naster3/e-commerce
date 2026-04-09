@@ -52,4 +52,11 @@ if __name__ == "__main__":
     import uvicorn
 
     host, port, debug = get_runtime_settings()
-    uvicorn.run(app, host=host, port=port, reload=debug)
+    uvicorn.run(
+        "app:create_app",
+        host=host,
+        port=port,
+        reload=debug,
+        factory=True,
+        app_dir=str(SERVICE_ROOT),
+    )

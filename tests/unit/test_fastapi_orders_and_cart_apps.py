@@ -184,6 +184,29 @@ def test_order_fastapi_missing_idempotency_key_returns_400(monkeypatch, order_fa
     assert payload["error"] == "MissingIdempotencyKey"
 
 
+def test_order_fastapi_bootstraps_and_shuts_down_background_runtime(order_fastapi_module):
+    runtime = order_fastapi_module.get_runtime()
+    calls: list[tuple[str, object]] = []
+
+    object.__setattr__(
+        runtime,
+        "bootstrap_background_workers",
+        lambda logger=None: calls.append(("bootstrap", logger)) or {"started": True},
+    )
+    object.__setattr__(
+        runtime,
+        "shutdown_background_workers",
+        lambda state, logger=None: calls.append(("shutdown", state)),
+    )
+
+    with TestClient(order_fastapi_module.create_app()) as client:
+        response = client.get("/api/v1/health")
+        assert response.status_code == 200
+
+    assert calls[0][0] == "bootstrap"
+    assert calls[1] == ("shutdown", {"started": True})
+
+
 def test_cart_fastapi_health_and_auth_shape(cart_fastapi_module):
     client = TestClient(cart_fastapi_module.app)
 

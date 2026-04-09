@@ -91,6 +91,10 @@ class FakeUoW:
         return None
 
 
+def _override_runtime_attr(app_module, name: str, value) -> None:
+    object.__setattr__(app_module.get_runtime(), name, value)
+
+
 def _jwt_headers(
     extra: dict[str, str] | None = None,
     *,
@@ -223,7 +227,7 @@ def test_orders_list_rejects_internal_status_filter(client, monkeypatch, app_mod
 
 
 def test_create_order_rejects_invalid_json(client, monkeypatch, app_module):
-    monkeypatch.setattr(app_module, "create_uow", lambda db: FakeUoW(db))
+    _override_runtime_attr(app_module, "create_uow", lambda db: FakeUoW(db))
 
     response = client.post(
         "/api/v1/orders",
@@ -235,8 +239,8 @@ def test_create_order_rejects_invalid_json(client, monkeypatch, app_module):
 
 
 def test_create_order_sanitizes_internal_errors(client, monkeypatch, app_module):
-    monkeypatch.setattr(app_module, "create_uow", lambda db: FakeUoW(db))
-    monkeypatch.setattr(
+    _override_runtime_attr(app_module, "create_uow", lambda db: FakeUoW(db))
+    _override_runtime_attr(
         app_module,
         "get_order_service",
         lambda: SimpleNamespace(
@@ -290,7 +294,7 @@ def test_pay_returns_409_on_idempotency_conflict(client, monkeypatch, app_module
     checker = lambda *args, **kwargs: (_ for _ in ()).throw(
         ValueError("La clave de idempotencia ya fue usada")
     )
-    monkeypatch.setattr(app_module, "create_uow", lambda db: FakeUoW(db, checker=checker))
+    _override_runtime_attr(app_module, "create_uow", lambda db: FakeUoW(db, checker=checker))
 
     response = client.post(
         "/api/v1/orders/ord_123/pay",
@@ -299,3 +303,47 @@ def test_pay_returns_409_on_idempotency_conflict(client, monkeypatch, app_module
 
     assert response.status_code == 409
     assert response.json()["error"] == "IdempotencyConflict"
+
+
+def test_pay_returns_500_on_unexpected_internal_error(client, monkeypatch, app_module):
+    _override_runtime_attr(app_module, "create_uow", lambda db: FakeUoW(db))
+    _override_runtime_attr(
+        app_module,
+        "get_order_service",
+        lambda: SimpleNamespace(pay_order=lambda *args, **kwargs: (_ for _ in ()).throw(Exception("gateway timeout"))),
+    )
+
+    response = client.post(
+        "/api/v1/orders/ord_123/pay",
+        headers=_jwt_headers({"Idempotency-Key": "idem-pay-2"}),
+    )
+
+    assert response.status_code == 500
+    assert response.json()["error"] == "PaymentError"
+
+
+def test_cancel_returns_409_on_domain_conflict(client, monkeypatch, app_module):
+    domain_exceptions_module = sys.modules["domain.exceptions"]
+    invalid_transition = domain_exceptions_module.InvalidOrderStateTransition
+    _override_runtime_attr(app_module, "create_uow", lambda db: FakeUoW(db))
+    _override_runtime_attr(
+        app_module,
+        "get_order_service",
+        lambda: SimpleNamespace(
+            cancel_order=lambda *args, **kwargs: (_ for _ in ()).throw(
+                invalid_transition(
+                    SimpleNamespace(value="PAID"),
+                    SimpleNamespace(value="CANCELLED"),
+                )
+            )
+        ),
+    )
+
+    response = client.post(
+        "/api/v1/orders/ord_123/cancel",
+        headers=_jwt_headers({"Idempotency-Key": "idem-cancel-1"}),
+        json={},
+    )
+
+    assert response.status_code == 409
+    assert response.json()["error"] == "CancellationConflict"
