@@ -56,8 +56,8 @@ pytest-cache-files-*/
 /sanity/.env
 /sanity/.sanity
 
-# monolith
-/monolith/.env
+# monolith gateway
+/monolith_fastapi/.env
 
 # additional services
 /sanity_services/.env

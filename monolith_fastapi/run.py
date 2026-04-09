@@ -4,8 +4,6 @@ import os
 
 import uvicorn
 
-from monolith_fastapi.app import application
-
 
 if __name__ == "__main__":
     host = os.getenv("MONOLITH_HOST", "0.0.0.0")

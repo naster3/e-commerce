@@ -169,7 +169,6 @@ pnpm run test:e2e:monolith
 web/
 sanity/
 monolith_fastapi/
-monolith/
 login_jwt/
 sanity_services/
 shooping/
