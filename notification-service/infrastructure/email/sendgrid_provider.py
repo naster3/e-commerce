@@ -1,4 +1,4 @@
-import logging
+﻿import logging
 from typing import Optional
 try:
     from sendgrid import SendGridAPIClient
@@ -80,3 +80,5 @@ class SendGridProvider:
         except Exception as e:
             self.logger.error(f"SendGrid connection test failed: {e}")
             return False
+
+

@@ -1,4 +1,4 @@
-from datetime import datetime
+﻿from datetime import datetime
 from typing import Any, List, Optional, cast as t_cast
 
 from domain.entities.template import Template
@@ -156,3 +156,5 @@ class SQLAlchemyTemplateRepository(TemplateRepository):
                 return True
             
             return False
+
+

@@ -1,4 +1,4 @@
-import json
+﻿import json
 import logging
 import pika
 from typing import Callable
@@ -152,3 +152,5 @@ class RabbitMQConsumer:
 def create_consumer(callback: Callable) -> RabbitMQConsumer:
     """Factory function to create a consumer"""
     return RabbitMQConsumer(callback)
+
+

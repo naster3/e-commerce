@@ -1,4 +1,4 @@
-import json
+﻿import json
 import logging
 import pika
 from typing import Dict, Any
@@ -141,3 +141,5 @@ def close_publisher() -> None:
             _publisher.close()
         finally:
             _publisher = None
+
+

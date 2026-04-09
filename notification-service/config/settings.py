@@ -1,13 +1,8 @@
 import os
-import sys
 import tempfile
 from typing import Dict, List
 from dataclasses import dataclass, field
 from pathlib import Path
-
-ROOT_DIR = Path(__file__).resolve().parents[2]
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
 
 from shared.security.secrets import get_secret, get_secret_strict
 
@@ -64,7 +59,10 @@ class Settings:
         environment=APP_ENV,
     )
     JWT_PUBLIC_KEY: str = get_secret('JWT_PUBLIC_KEY', default='')
-    JWT_ALGORITHM: str = os.getenv('JWT_ALGORITHM', 'RS256')
+    JWT_ALGORITHM: str = os.getenv(
+        'JWT_ALGORITHM',
+        'RS256' if APP_ENV == 'production' else 'HS256'
+    )
     API_KEY: str = get_secret('API_KEY', default='')
     
     # Email Providers

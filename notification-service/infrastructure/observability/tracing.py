@@ -1,4 +1,4 @@
-import logging
+﻿import logging
 from typing import Optional, Dict, Any
 from functools import wraps
 
@@ -198,3 +198,5 @@ def trace_async_function(name: Optional[str] = None, attributes: Optional[Dict[s
         
         return wrapper
     return decorator
+
+

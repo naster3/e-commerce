@@ -4,15 +4,27 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 SERVICE_ROOT = Path(__file__).resolve().parent
 
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
 
-from shared.runtime import should_auto_create_schema
+@contextmanager
+def _service_import_scope():
+    """Expone temporalmente el repo y la carpeta del servicio durante imports."""
+    added_paths: list[str] = []
+    for candidate in (str(ROOT_DIR), str(SERVICE_ROOT)):
+        if candidate not in sys.path:
+            sys.path.insert(0, candidate)
+            added_paths.append(candidate)
+    try:
+        yield
+    finally:
+        for candidate in reversed(added_paths):
+            if candidate in sys.path:
+                sys.path.remove(candidate)
 
 
 def _load_fastapi_module():
@@ -27,11 +39,14 @@ def _load_fastapi_module():
 
     module = importlib.util.module_from_spec(spec)
     sys.modules[module_name] = module
-    spec.loader.exec_module(module)
+    with _service_import_scope():
+        spec.loader.exec_module(module)
     return module
 
 
 def _schema_guard_reference() -> bool:
+    from shared.runtime import should_auto_create_schema
+
     config_module = _load_config_module()
     return should_auto_create_schema(
         config_module.settings.APP_ENV,
@@ -51,7 +66,8 @@ def _load_config_module():
 
     module = importlib.util.module_from_spec(spec)
     sys.modules[module_name] = module
-    spec.loader.exec_module(module)
+    with _service_import_scope():
+        spec.loader.exec_module(module)
     return module
 
 
@@ -74,4 +90,11 @@ if __name__ == "__main__":
     import uvicorn
 
     host, port, debug = get_runtime_settings()
-    uvicorn.run(app, host=host, port=port, reload=debug)
+    uvicorn.run(
+        "app:create_app",
+        host=host,
+        port=port,
+        reload=debug,
+        factory=True,
+        app_dir=str(SERVICE_ROOT),
+    )

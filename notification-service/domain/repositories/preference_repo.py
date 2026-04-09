@@ -1,4 +1,4 @@
-from abc import ABC, abstractmethod
+﻿from abc import ABC, abstractmethod
 from typing import Optional
 
 from domain.entities.user_preference import UserPreference
@@ -21,3 +21,5 @@ class PreferenceRepository(ABC):
     def delete(self, user_id: str) -> bool:
         """Delete user preferences"""
         pass
+
+

@@ -1,4 +1,4 @@
-"""Provider bootstrap for notifications."""
+﻿"""Provider bootstrap for notifications."""
 
 from __future__ import annotations
 
@@ -43,3 +43,5 @@ def build_sms_providers(logger) -> dict:
         logger.warning("AWS SNS provider initialization failed: %s", exc)
 
     return providers
+
+

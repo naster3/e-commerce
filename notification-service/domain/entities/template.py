@@ -1,4 +1,4 @@
-from dataclasses import dataclass, field
+﻿from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Optional, Dict, Any, List
 from uuid import uuid4, UUID
@@ -56,3 +56,5 @@ class Template:
             'updated_at': self.updated_at.isoformat() if self.updated_at else None,
             'created_by': self.created_by,
         }
+
+

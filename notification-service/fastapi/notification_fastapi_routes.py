@@ -1,4 +1,4 @@
-"""Notification FastAPI routes."""
+﻿"""Notification FastAPI routes."""
 
 from __future__ import annotations
 
@@ -217,3 +217,5 @@ def create_notification_router(
         )
 
     return router
+
+

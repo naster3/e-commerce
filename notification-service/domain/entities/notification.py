@@ -1,4 +1,4 @@
-from dataclasses import dataclass, field
+﻿from dataclasses import dataclass, field
 from datetime import datetime, UTC
 from typing import Optional, Dict, Any, List
 from uuid import uuid4, UUID
@@ -117,3 +117,5 @@ class Notification:
             'sent_at': self.sent_at.isoformat() if self.sent_at else None,
             'failed_at': self.failed_at.isoformat() if self.failed_at else None,
         }
+
+

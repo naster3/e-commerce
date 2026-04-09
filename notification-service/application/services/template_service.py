@@ -1,4 +1,4 @@
-import logging
+﻿import logging
 from typing import Dict, Any, Optional
 from jinja2 import Environment, FileSystemLoader, TemplateNotFound
 import os
@@ -165,8 +165,8 @@ class TemplateService:
         """Format currency for templates"""
         symbols = {
             'USD': '$',
-            'EUR': '€',
-            'GBP': '£',
+            'EUR': 'â‚¬',
+            'GBP': 'Â£',
             'DOP': 'RD$'
         }
         symbol = symbols.get(currency, currency)
@@ -210,3 +210,4 @@ class TemplateService:
             locale=locale,
             event_name=event_name
         )
+

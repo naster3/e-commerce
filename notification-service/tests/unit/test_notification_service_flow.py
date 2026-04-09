@@ -1,4 +1,4 @@
-import importlib.util
+﻿import importlib.util
 import sys
 import types
 from pathlib import Path
@@ -242,6 +242,10 @@ def _configure_jwt(monkeypatch, secret: str = "jwt-test-secret-key-with-min-32-b
     monkeypatch.setattr(active_jwt_auth.auth.config, "jwt_secret_key", secret)
 
 
+def _override_runtime_attr(app_module, name: str, value) -> None:
+    object.__setattr__(app_module.get_runtime(), name, value)
+
+
 def _jwt_headers(secret: str = "jwt-test-secret-key-with-min-32-bytes", user_id: str = "user-123") -> dict[str, str]:
     token = jwt.encode(
         {
@@ -414,12 +418,12 @@ def test_send_notification_keeps_sent_status_when_one_channel_fails(monkeypatch)
 def test_webhook_returns_202_when_notification_is_skipped(monkeypatch):
     app_module, client = _build_fastapi_client()
 
-    monkeypatch.setattr(
+    _override_runtime_attr(
         app_module,
         "get_settings",
         lambda: types.SimpleNamespace(parse_webhook_keys=lambda: {"orders": "key-1"}),
     )
-    monkeypatch.setattr(
+    _override_runtime_attr(
         app_module,
         "get_notification_service",
         lambda: types.SimpleNamespace(create_notification=lambda *_: None),
@@ -439,7 +443,7 @@ def test_webhook_returns_202_when_notification_is_skipped(monkeypatch):
 def test_webhook_rejects_invalid_api_key(monkeypatch):
     app_module, client = _build_fastapi_client()
 
-    monkeypatch.setattr(
+    _override_runtime_attr(
         app_module,
         "get_settings",
         lambda: types.SimpleNamespace(parse_webhook_keys=lambda: {"orders": "key-1"}),
@@ -563,3 +567,5 @@ def test_list_notifications_allows_valid_jwt(monkeypatch):
     assert response.status_code == 200
     data = response.json()
     assert data["total"] == 0
+
+

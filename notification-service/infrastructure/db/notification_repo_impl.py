@@ -1,4 +1,4 @@
-from typing import List, Optional, cast as t_cast
+﻿from typing import List, Optional, cast as t_cast
 from uuid import UUID
 from datetime import datetime
 from sqlalchemy import String, cast, false
@@ -218,3 +218,5 @@ class SQLAlchemyNotificationRepository(NotificationRepository):
             ).limit(limit).all()
             
             return [self._to_entity(model) for model in models]
+
+

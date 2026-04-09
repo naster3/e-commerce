@@ -1,4 +1,4 @@
-from abc import ABC, abstractmethod
+﻿from abc import ABC, abstractmethod
 from typing import List, Optional
 from uuid import UUID
 from datetime import datetime
@@ -66,3 +66,5 @@ class NotificationRepository(ABC):
     def find_dlq(self, limit: int = 100) -> List[Notification]:
         """Find notifications in DLQ"""
         pass
+
+

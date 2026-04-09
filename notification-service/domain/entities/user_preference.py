@@ -1,4 +1,4 @@
-from dataclasses import dataclass, field
+﻿from dataclasses import dataclass, field
 from datetime import time
 from typing import Optional, Dict, Any, List
 
@@ -65,3 +65,5 @@ class UserPreference:
             'phone_e164': self.phone_e164,
             'rate_limit_overrides': self.rate_limit_overrides,
         }
+
+

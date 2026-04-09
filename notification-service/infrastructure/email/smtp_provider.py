@@ -1,4 +1,4 @@
-import smtplib
+﻿import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from typing import Optional
@@ -76,3 +76,5 @@ class SMTPProvider:
         except Exception as e:
             self.logger.error(f"SMTP connection test failed: {e}")
             return False
+
+

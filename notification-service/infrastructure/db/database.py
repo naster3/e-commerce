@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine
+﻿from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, scoped_session
 from contextlib import contextmanager
 from typing import Any
@@ -55,3 +55,5 @@ class Database:
 
 # Global database instance
 db = Database()
+
+

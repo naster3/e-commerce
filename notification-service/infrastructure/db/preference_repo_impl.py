@@ -1,4 +1,4 @@
-from typing import Any, Optional, cast as t_cast
+﻿from typing import Any, Optional, cast as t_cast
 from datetime import time
 
 from domain.entities.user_preference import UserPreference
@@ -115,3 +115,5 @@ class SQLAlchemyPreferenceRepository(PreferenceRepository):
                 return True
             
             return False
+
+

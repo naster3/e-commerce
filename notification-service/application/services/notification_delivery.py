@@ -1,4 +1,4 @@
-"""Delivery helpers for NotificationService."""
+﻿"""Delivery helpers for NotificationService."""
 
 from __future__ import annotations
 
@@ -132,3 +132,5 @@ class NotificationDeliveryMixin:
                 notification.body = rendered.get("body_html") or rendered.get("body_text")
         elif channel == Channel.SMS and not notification.body:
             notification.body = rendered.get("body_text") or rendered.get("body_html")
+
+

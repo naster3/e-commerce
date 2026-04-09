@@ -1,12 +1,10 @@
-"""RabbitMQ runtime bootstrap helpers for notification-service."""
+﻿"""RabbitMQ runtime bootstrap helpers for notification-service."""
 
 from __future__ import annotations
 
 import logging
-import sys
 import threading
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Optional, TYPE_CHECKING
 
 from application.services.notification_service import NotificationService
@@ -14,10 +12,6 @@ from application.services.notification_service import NotificationService
 if TYPE_CHECKING:
     from infrastructure.mq.consumer import RabbitMQConsumer
     from infrastructure.mq.publisher import RabbitMQPublisher
-
-ROOT_DIR = Path(__file__).resolve().parents[3]
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
 
 from shared.runtime import can_start_in_debug_reloader, env_flag
 
@@ -140,3 +134,5 @@ def shutdown_mq_runtime(
             close_publisher()
         except Exception as exc:
             logger.debug("Error closing RabbitMQ publisher: %s", exc)
+
+

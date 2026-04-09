@@ -1,4 +1,4 @@
-from abc import ABC, abstractmethod
+﻿from abc import ABC, abstractmethod
 from typing import List, Optional
 
 from domain.entities.template import Template
@@ -44,3 +44,5 @@ class TemplateRepository(ABC):
     def delete(self, template_id: str) -> bool:
         """Delete a template"""
         pass
+
+

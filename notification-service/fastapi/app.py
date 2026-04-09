@@ -1,9 +1,8 @@
-"""FastAPI version of notification-service."""
+﻿"""FastAPI version of notification-service."""
 
 from __future__ import annotations
 
 import logging
-import sys
 import threading
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -17,9 +16,6 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 FASTAPI_ROOT = Path(__file__).resolve().parent
 SERVICE_ROOT = FASTAPI_ROOT.parent
 ROOT_DIR = SERVICE_ROOT.parent
-
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
 
 from shared.http.asgi import register_trace_middleware
 from shared.runtime import isolated_service_imports
@@ -207,3 +203,5 @@ def get_app() -> FastAPI:
 
 
 app = LazyApplication(get_app)
+
+

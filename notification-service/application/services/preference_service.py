@@ -1,4 +1,4 @@
-import logging
+﻿import logging
 from typing import Optional, List
 from datetime import time
 
@@ -147,3 +147,4 @@ class PreferenceService:
         ]
         
         return enabled
+

@@ -1,4 +1,4 @@
-"""Retry helpers for NotificationService."""
+﻿"""Retry helpers for NotificationService."""
 
 from __future__ import annotations
 
@@ -56,3 +56,5 @@ class NotificationRetryMixin:
                 notification.attempts + 1,
             )
             self.send_notification(notification)
+
+
