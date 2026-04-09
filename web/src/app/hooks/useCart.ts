@@ -420,10 +420,7 @@ export const useCart = () => {
   const resolvedLoading = isAuthenticated ? isLoading : false;
 
   /**
-   * API final consumida por componentes y páginas.
-   *
-   * Incluye alias (`updateQty`, `clear`) para mantener compatibilidad con usos
-   * anteriores del proyecto sin obligar a refactors más grandes.
+   * API final consumida por componentes y paginas.
    */
   return {
     cart: resolvedCart,
@@ -436,12 +433,10 @@ export const useCart = () => {
     status: resolvedStatus,
     addItem,
     updateQuantity,
-    updateQty: updateQuantity,
     removeItem,
     refreshCart,
     calculatePrices,
     checkout,
     clearCart,
-    clear: clearCart,
   };
 };

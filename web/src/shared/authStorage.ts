@@ -1,6 +1,5 @@
 const ACCESS_TOKEN_KEY = 'access_token';
 const REFRESH_TOKEN_KEY = 'refresh_token';
-const AUTH_TOKEN_KEY = 'auth_token';
 const USER_KEY = 'user';
 const AUTH_SESSION_EVENT = 'nova:auth-session-change';
 
@@ -48,19 +47,14 @@ function emitAuthSessionChange(): void {
 }
 
 /**
- * Obtiene el token principal de autenticación.
- *
- * Se mantiene compatibilidad con `auth_token` además de `access_token` porque
- * todavía puede haber sesiones creadas por versiones anteriores de la app.
- * Esto evita cortar la experiencia al usuario solo por cambiar el nombre de la
- * key local.
+ * Obtiene el token principal de autenticacion.
  */
 export function getAccessToken(): string | null {
   const storage = getStorage();
   if (!storage) {
     return null;
   }
-  return storage.getItem(ACCESS_TOKEN_KEY) || storage.getItem(AUTH_TOKEN_KEY);
+  return storage.getItem(ACCESS_TOKEN_KEY);
 }
 
 /**
@@ -149,9 +143,7 @@ export function setAuthSession({ accessToken, refreshToken, user }: AuthSessionI
 /**
  * Elimina toda la sesión local.
  *
- * Se remueven tanto las claves actuales como la legacy para asegurarnos de que
- * el cierre de sesión realmente deje el navegador limpio y no sobreviva ningún
- * token de versiones anteriores.
+ * El cierre de sesion debe dejar el navegador limpio.
  */
 export function clearAuthSession() {
   const storage = getStorage();
@@ -161,7 +153,6 @@ export function clearAuthSession() {
 
   storage.removeItem(ACCESS_TOKEN_KEY);
   storage.removeItem(REFRESH_TOKEN_KEY);
-  storage.removeItem(AUTH_TOKEN_KEY);
   storage.removeItem(USER_KEY);
 
   emitAuthSessionChange();
@@ -186,7 +177,7 @@ export function subscribeToAuthSession(onStoreChange: () => void): () => void {
   const handleStorage = (event: StorageEvent) => {
     if (
       event.key === null ||
-      [ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY, AUTH_TOKEN_KEY, USER_KEY].includes(event.key)
+      [ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY, USER_KEY].includes(event.key)
     ) {
       onStoreChange();
     }
