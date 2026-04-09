@@ -1,4 +1,4 @@
-"""Database wiring for ``login_jwt``."""
+"""Conexion y sesiones de base de datos para ``login_jwt``."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from .models import Base
 
 
 class DatabaseManager:
-    """Own the SQLAlchemy engine and request-scoped session factory."""
+    """Gestiona el engine y la fabrica de sesiones por request."""
 
     def __init__(self, database_url: str, *, echo: bool = False) -> None:
         engine_kwargs: dict[str, object] = {"echo": echo}

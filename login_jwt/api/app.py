@@ -1,10 +1,11 @@
-"""FastAPI composition for ``login_jwt``."""
+"""Composicion de FastAPI para ``login_jwt``."""
 
 from __future__ import annotations
 
 import sys
 from pathlib import Path
-from typing import Callable
+from datetime import timedelta
+from typing import Callable, Protocol
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -27,13 +28,31 @@ from .http import route_path
 from .routers import build_router
 
 
+class AuthSettings(Protocol):
+    """Contrato minimo de configuracion usado por el app factory.
+
+    La configuracion real es una clase, pero el factory solo necesita este
+    subconjunto de atributos. Tiparlo asi mantiene el factory flexible para
+    tests y a la vez evita warnings del analizador estatico.
+    """
+
+    ENV_NAME: str
+    SQLALCHEMY_DATABASE_URI: str
+    SQLALCHEMY_ECHO: bool
+    JWT_SECRET_KEY: str
+    JWT_ALGORITHM: str
+    JWT_ACCESS_TOKEN_EXPIRES: timedelta
+    JWT_REFRESH_TOKEN_EXPIRES: timedelta
+    CORS_ORIGINS: list[str]
+
+
 def create_app(
     config_name: str | None = None,
     *,
     router_prefix: str = "/auth",
-    settings_resolver: Callable[[str | None], object] | None = None,
+    settings_resolver: Callable[[str | None], AuthSettings] | None = None,
 ) -> FastAPI:
-    """Compose the FastAPI app using the resolved auth settings."""
+    """Construye la aplicacion FastAPI usando la configuracion resuelta."""
 
     if settings_resolver is None:
         settings_resolver = get_settings
@@ -56,6 +75,8 @@ def create_app(
         expose_headers=["X-Trace-ID", "X-Service-Name"],
     )
 
+    # ``app.state`` centraliza dependencias compartidas por request para que
+    # routers y dependencias no tengan que recrearlas en cada llamada.
     app.state.settings = settings
     app.state.db_manager = db_manager
     app.state.token_manager = token_manager

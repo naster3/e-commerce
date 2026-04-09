@@ -1,4 +1,4 @@
-"""Reusable FastAPI dependencies for access and refresh tokens."""
+"""Dependencias reutilizables de FastAPI para access y refresh tokens."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from .tokens import TokenManager, auth_error, extract_bearer_token, hash_refresh
 
 
 def create_access_user_dependency(token_manager: TokenManager, session_factory):
-    """Build the dependency that turns a bearer access token into the current user."""
+    """Construye la dependencia que resuelve el usuario actual desde un access token."""
 
     async def dependency(
         request: Request,
@@ -45,9 +45,9 @@ def create_access_user_dependency(token_manager: TokenManager, session_factory):
             ensure_not_revoked(db, payload)
             user = load_user(db, payload)
 
-            # ``request.state`` is the hand-off channel between auth dependency
-            # and protected route/service code. It lets downstream logic revoke
-            # the exact access token used for logout or password changes.
+            # ``request.state`` es el canal de hand-off entre la dependencia de
+            # auth y el codigo protegido. Asi logout o cambio de password pueden
+            # revocar exactamente el token con el que entro la request.
             request.state.jwt_payload = payload
             request.state.current_user = user
             return user
@@ -59,7 +59,7 @@ def create_access_user_dependency(token_manager: TokenManager, session_factory):
 
 
 def create_refresh_payload_dependency(token_manager: TokenManager, session_factory):
-    """Build the dependency that validates refresh tokens against DB state."""
+    """Construye la dependencia que valida refresh tokens contra la BD."""
 
     async def dependency(
         authorization: str | None = Header(default=None),

@@ -1,4 +1,4 @@
-"""Helpers that tie JWT claims to persisted auth state."""
+"""Helpers que conectan claims JWT con el estado persistido de auth."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from .tokens import auth_error, token_exp_to_datetime
 
 
 def ensure_not_revoked(db: Session, payload: dict[str, object]) -> None:
-    """Reject tokens whose JTI was explicitly revoked before expiry."""
+    """Rechaza tokens cuyo JTI ya fue revocado antes de expirar."""
 
     jti = payload.get("jti")
     if not jti:
@@ -21,7 +21,7 @@ def ensure_not_revoked(db: Session, payload: dict[str, object]) -> None:
 
 
 def load_user(db: Session, payload: dict[str, object]) -> User:
-    """Resolve the JWT subject against the current DB state."""
+    """Resuelve el sujeto del JWT contra el estado actual de la BD."""
 
     user_id = payload.get("sub") or payload.get("user_id")
     try:
@@ -36,7 +36,7 @@ def load_user(db: Session, payload: dict[str, object]) -> User:
 
 
 def revoke_access_token(db: Session, payload: dict[str, object], *, reason: str, user_id: int | None) -> None:
-    """Persist an access token JTI in the denylist."""
+    """Guarda el JTI de un access token en la denylist."""
 
     jti = str(payload.get("jti", ""))
     if not jti:

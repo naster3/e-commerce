@@ -1,13 +1,12 @@
-"""Environment-aware settings for ``login_jwt``.
+"""Configuracion sensible al entorno para ``login_jwt``.
 
-The auth service runs in two important modes:
+El servicio de autenticacion se usa de dos formas:
 
-1. Standalone, where developers boot it directly for local work or Docker.
-2. Mounted inside the monolith gateway, where the same configuration still
-   needs to drive secrets, CORS and schema bootstrap behavior.
+1. Como servicio standalone para desarrollo, pruebas o Docker.
+2. Montado dentro del gateway monolitico del repo.
 
-Keeping all of that logic here avoids scattering environment rules across the
-HTTP layer, token code and bootstrap entrypoints.
+Toda la logica de entorno se concentra aqui para no repartir decisiones de
+configuracion entre HTTP, seguridad, persistencia y bootstrap.
 """
 
 from __future__ import annotations
@@ -15,6 +14,7 @@ from __future__ import annotations
 import os
 import secrets
 import sys
+import tempfile
 from datetime import timedelta
 from pathlib import Path
 
@@ -26,7 +26,6 @@ from shared.security.secrets import get_secret, get_secret_strict
 
 SERVICE_ROOT = Path(__file__).resolve().parents[1]
 SQLITE_DEV = "sqlite:///" + str(SERVICE_ROOT / "todo_dev.db")
-SQLITE_TEST = "sqlite:///" + str(SERVICE_ROOT / "todo_test.db")
 SQLITE_PROD = "sqlite:///" + str(SERVICE_ROOT / "todo_prod.db")
 POSTGRES_PROD = "postgresql+psycopg://postgres:postgres@localhost:5432/login_jwt"
 
@@ -38,8 +37,24 @@ DEFAULT_LOCAL_CORS_ORIGINS = (
 )
 
 
+def _test_runtime_dir() -> Path:
+    """Devuelve una carpeta temporal estable para artefactos de prueba.
+
+    Las pruebas siguen usando SQLite en archivo para conservar un comportamiento
+    parecido al runtime real, pero el archivo ya no vive dentro del arbol del
+    servicio para evitar ruido en el repositorio.
+    """
+
+    runtime_dir = Path(tempfile.gettempdir()) / "login_jwt"
+    runtime_dir.mkdir(parents=True, exist_ok=True)
+    return runtime_dir
+
+
+SQLITE_TEST = "sqlite:///" + str(_test_runtime_dir() / "todo_test.db")
+
+
 def _app_env(default: str = "development") -> str:
-    """Resolve the effective app environment."""
+    """Resuelve el entorno efectivo de la aplicacion."""
 
     return os.getenv("APP_ENV") or os.getenv("ENVIRONMENT") or default
 
@@ -52,7 +67,7 @@ def _cors_origins(default: tuple[str, ...] = ()) -> list[str]:
 
 
 class Config:
-    """Base configuration shared by all environments."""
+    """Configuracion base compartida por todos los entornos."""
 
     ENV_NAME = "production"
 
@@ -94,7 +109,7 @@ class Config:
 
 
 class DevelopmentConfig(Config):
-    """Local developer settings with cheap crypto cost and local CORS defaults."""
+    """Configuracion local con bcrypt barato y CORS de desarrollo."""
 
     ENV_NAME = "development"
     DEBUG = True
@@ -124,7 +139,7 @@ class DevelopmentConfig(Config):
 
 
 class TestingConfig(Config):
-    """Deterministic settings used by unit and integration tests."""
+    """Configuracion deterministica usada por pruebas unitarias e integracion."""
 
     ENV_NAME = "testing"
     TESTING = True
@@ -145,7 +160,7 @@ class TestingConfig(Config):
 
 
 class ProductionConfig(Config):
-    """Production settings with stricter defaults and stable secrets."""
+    """Configuracion de produccion con validaciones y defaults mas estrictos."""
 
     ENV_NAME = "production"
     DEBUG = False
@@ -170,7 +185,7 @@ ENV_CONFIG_DICT = {
 
 
 def get_config(config_name: str | None = None):
-    """Return the configuration class that should drive the current runtime."""
+    """Devuelve la clase de configuracion que debe gobernar el runtime actual."""
 
     resolved_name = config_name or _app_env("production")
     config_class = ENV_CONFIG_DICT.get(resolved_name, ProductionConfig)

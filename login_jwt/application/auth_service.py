@@ -1,26 +1,28 @@
-"""Auth use cases for ``login_jwt``."""
+"""Servicio orquestador de autenticacion para ``login_jwt``.
+
+Este modulo conserva una fachada simple para los routers, pero delega la
+validacion de payloads y el mantenimiento del estado de tokens a modulos mas
+pequenos para que el flujo principal sea mas facil de seguir.
+"""
 
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Any, TypeVar
+from typing import Any
 
 import jwt
-from pydantic import BaseModel, ValidationError
 from sqlalchemy.orm import Session
 
-from login_jwt.api.schemas import ChangePasswordRequest, LoginRequest, LogoutRequest, RegisterRequest
-from login_jwt.persistence.models import RefreshToken, RevokedToken, User
-from login_jwt.security import TokenManager, hash_refresh_token, revoke_access_token
+from login_jwt.persistence.models import RefreshToken, User
+from login_jwt.security import TokenManager, revoke_access_token
 
-from .exceptions import ServiceValidationError
-
-SchemaModel = TypeVar("SchemaModel", bound=BaseModel)
-RequestPayload = dict[str, Any] | BaseModel
+from .payloads import RequestPayload, get_field, validate_payload
+from .requests import ChangePasswordRequest, LoginRequest, LogoutRequest, RegisterRequest
+from .token_lifecycle import cleanup_expired_tokens, issue_refresh_token
 
 
 class AuthService:
-    """Coordinate auth flows using SQLAlchemy state and token helpers."""
+    """Orquesta los flujos de auth usando SQLAlchemy y utilidades JWT."""
 
     def __init__(self, db: Session, token_manager: TokenManager, settings: Any | None = None):
         self.db = db
@@ -32,40 +34,17 @@ class AuthService:
         return int(getattr(self.settings, "BCRYPT_LOG_ROUNDS", 12))
 
     def cleanup_expired_tokens(self) -> None:
-        """Delete token rows that can no longer affect auth decisions."""
+        """Ejecuta limpieza oportunista de tokens expirados o ya inutiles."""
 
-        now_utc = datetime.now(UTC)
-        (
-            self.db.query(RefreshToken)
-            .filter(
-                (RefreshToken.expires_at < now_utc)
-                | ((RefreshToken.revoked.is_(True)) & (RefreshToken.revoked_at < now_utc))
-            )
-            .delete(synchronize_session=False)
-        )
-        (
-            self.db.query(RevokedToken)
-            .filter(RevokedToken.expires_at < now_utc)
-            .delete(synchronize_session=False)
-        )
+        cleanup_expired_tokens(self.db)
 
     def issue_refresh_token(self, user: User) -> str:
-        """Create and persist a hashed refresh token record."""
+        """Crea y persiste el refresh token asociado al usuario indicado."""
 
-        refresh_token = self.token_manager.create_refresh_token(user)
-        refresh_payload = self.token_manager.decode_token(refresh_token)
-        self.db.add(
-            RefreshToken(
-                token=hash_refresh_token(refresh_token),
-                user_id=user.id,
-                expires_at=datetime.fromtimestamp(int(refresh_payload["exp"]), tz=UTC),
-                jti=str(refresh_payload.get("jti", "")),
-            )
-        )
-        return refresh_token
+        return issue_refresh_token(self.db, self.token_manager, user)
 
     def register(self, data: RegisterRequest | RequestPayload) -> tuple[int, dict]:
-        payload = self._validate(RegisterRequest, data)
+        payload = validate_payload(RegisterRequest, data)
         email = payload.email.lower().strip()
 
         if self.db.query(User).filter(User.email == email).first():
@@ -90,7 +69,7 @@ class AuthService:
         return 201, {"message": "User registered successfully", "user": user.to_dict()}
 
     def login(self, data: LoginRequest | RequestPayload) -> tuple[int, dict]:
-        payload = self._validate(LoginRequest, data)
+        payload = validate_payload(LoginRequest, data)
         self.cleanup_expired_tokens()
         user = self.db.query(User).filter(User.email == payload.email.lower().strip()).first()
 
@@ -129,7 +108,7 @@ class AuthService:
         }
 
     def refresh(self, refresh_context: dict[str, Any]) -> tuple[int, dict]:
-        """Rotate a single-use refresh token into a new token pair."""
+        """Rota un refresh token de un solo uso por un nuevo par de tokens."""
 
         self.cleanup_expired_tokens()
         refresh_payload = refresh_context["payload"]
@@ -141,6 +120,8 @@ class AuthService:
         if token_record is None or token_record.revoked:
             return 401, {"message": "Refresh token revoked or expired"}
 
+        # El refresh token aceptado se invalida antes de emitir el nuevo para
+        # que un replay del token anterior falle siempre.
         token_record.revoked = True
         token_record.revoked_at = datetime.now(UTC)
         new_refresh_token = self.issue_refresh_token(user)
@@ -161,7 +142,7 @@ class AuthService:
         current_user_id = int(str(access_payload.get("sub")))
         revoke_access_token(self.db, access_payload, reason="logout", user_id=current_user_id)
 
-        refresh_token_value = self._get_field(data, "refresh_token")
+        refresh_token_value = get_field(data, "refresh_token")
         if refresh_token_value is not None:
             try:
                 refresh_payload = self.token_manager.decode_token(str(refresh_token_value))
@@ -191,7 +172,7 @@ class AuthService:
         access_payload: dict[str, Any],
         data: ChangePasswordRequest | RequestPayload,
     ) -> tuple[int, dict]:
-        payload = self._validate(ChangePasswordRequest, data)
+        payload = validate_payload(ChangePasswordRequest, data)
         if not user.check_password(payload.current_password):
             return 401, {"message": "Current password is incorrect"}
 
@@ -205,28 +186,3 @@ class AuthService:
         revoke_access_token(self.db, access_payload, reason="password_changed", user_id=user.id)
         self.db.commit()
         return 200, {"message": "Password changed successfully"}
-
-    @staticmethod
-    def _get_field(data: RequestPayload, field_name: str) -> Any:
-        if isinstance(data, BaseModel):
-            return getattr(data, field_name, None)
-        return data.get(field_name)
-
-    @staticmethod
-    def _validate(
-        schema: type[SchemaModel],
-        data: dict[str, Any] | BaseModel,
-    ) -> SchemaModel:
-        if isinstance(data, BaseModel):
-            if isinstance(data, schema):
-                return data
-            data = data.model_dump(exclude_none=True)
-
-        try:
-            return schema.model_validate(data)
-        except ValidationError as exc:
-            errors: dict[str, list[str]] = {}
-            for item in exc.errors():
-                field = str(item["loc"][-1]) if item.get("loc") else "body"
-                errors.setdefault(field, []).append(item["msg"])
-            raise ServiceValidationError(errors) from exc

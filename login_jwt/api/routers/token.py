@@ -6,8 +6,8 @@ from fastapi import APIRouter, Body, Depends, Request
 from fastapi.responses import JSONResponse
 
 from login_jwt.api.dependencies import get_auth_service, get_current_user, get_refresh_payload
-from login_jwt.api.schemas import LogoutRequest
 from login_jwt.application import AuthService
+from login_jwt.application.requests import LogoutRequest
 from login_jwt.persistence.models import User
 
 router = APIRouter()

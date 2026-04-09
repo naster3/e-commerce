@@ -1,4 +1,4 @@
-"""JWT creation and generic token utilities."""
+"""Creacion de JWT y utilidades generales de tokens."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ class TokenConfig:
 
 
 class TokenManager:
-    """Encapsulate JWT claim rules for both access and refresh credentials."""
+    """Encapsula las reglas de claims para access y refresh tokens."""
 
     def __init__(self, config: TokenConfig):
         self.config = config
@@ -55,7 +55,7 @@ class TokenManager:
 
 
 def hash_refresh_token(token: str) -> str:
-    """Hash refresh tokens before persisting them."""
+    """Hashea refresh tokens antes de persistirlos."""
 
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 

@@ -1,4 +1,8 @@
-"""Pydantic request schemas for auth endpoints."""
+"""Modelos de entrada usados por los casos de uso de autenticacion.
+
+Estos modelos viven en la capa de aplicacion para que las reglas de entrada
+del servicio no dependan de FastAPI ni de un modulo HTTP concreto.
+"""
 
 from __future__ import annotations
 
@@ -8,6 +12,8 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 
 
 class RegisterRequest(BaseModel):
+    """Datos necesarios para registrar un usuario nuevo."""
+
     email: EmailStr
     username: str | None = Field(default=None, min_length=3, max_length=80)
     password: str = Field(..., min_length=8, max_length=100)
@@ -41,14 +47,20 @@ class RegisterRequest(BaseModel):
 
 
 class LoginRequest(BaseModel):
+    """Credenciales de acceso."""
+
     email: EmailStr
     password: str
 
 
 class ChangePasswordRequest(BaseModel):
+    """Payload para cambio de contrasena autenticado."""
+
     current_password: str
     new_password: str = Field(..., min_length=8)
 
 
 class LogoutRequest(BaseModel):
+    """Payload opcional para cerrar tambien el refresh token actual."""
+
     refresh_token: str | None = None

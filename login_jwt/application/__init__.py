@@ -2,5 +2,14 @@
 
 from .auth_service import AuthService, RequestPayload
 from .exceptions import ServiceValidationError
+from .requests import ChangePasswordRequest, LoginRequest, LogoutRequest, RegisterRequest
 
-__all__ = ["AuthService", "RequestPayload", "ServiceValidationError"]
+__all__ = [
+    "AuthService",
+    "ChangePasswordRequest",
+    "LoginRequest",
+    "LogoutRequest",
+    "RegisterRequest",
+    "RequestPayload",
+    "ServiceValidationError",
+]

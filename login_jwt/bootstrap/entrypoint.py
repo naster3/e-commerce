@@ -1,4 +1,4 @@
-"""Primary bootstrap entrypoint for ``login_jwt``."""
+"""Punto de entrada principal de bootstrap para ``login_jwt``."""
 
 from __future__ import annotations
 
@@ -17,7 +17,11 @@ from shared.runtime import should_auto_create_schema
 
 
 class LazyApplication:
-    """Delay FastAPI construction until the first ASGI call."""
+    """Retrasa la construccion de FastAPI hasta la primera llamada ASGI.
+
+    Esto evita trabajo de arranque innecesario cuando el servicio se importa
+    desde el monolito o desde pruebas que solo necesitan el factory.
+    """
 
     def __init__(self, builder):
         self._builder = builder
@@ -60,6 +64,8 @@ def create_app(config_name: str | None = None, *, router_prefix: str = "/auth"):
 
 
 def get_runtime_settings(config_name: str | None = None) -> tuple[str, int, bool]:
+    """Expone host, puerto y debug para arrancar Uvicorn de forma consistente."""
+
     service_config = get_config(_config_name(config_name))
     return service_config.HOST, service_config.PORT, service_config.DEBUG
 

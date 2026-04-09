@@ -4,6 +4,7 @@ import os
 import runpy
 import sys
 from importlib import import_module
+from pathlib import Path
 from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
@@ -160,6 +161,14 @@ def test_login_jwt_package_exports_entrypoint_api():
     assert login_jwt.create_app is auth_entrypoint.create_app
     assert login_jwt.get_runtime_settings is auth_entrypoint.get_runtime_settings
     assert auth_config.get_config("testing").ENV_NAME == "testing"
+
+
+def test_login_jwt_testing_config_uses_temp_database_path():
+    testing_config = auth_config.get_config("testing")
+    repo_service_root = Path.cwd() / "login_jwt"
+
+    assert "todo_test.db" in testing_config.SQLALCHEMY_DATABASE_URI
+    assert str(repo_service_root) not in testing_config.SQLALCHEMY_DATABASE_URI
 
 
 def test_login_jwt_app_module_uses_factory_import_string_for_uvicorn(monkeypatch):

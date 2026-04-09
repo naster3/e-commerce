@@ -8,8 +8,8 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 
 from login_jwt.api.dependencies import get_auth_service
-from login_jwt.api.schemas import LoginRequest, RegisterRequest
 from login_jwt.application import AuthService, ServiceValidationError
+from login_jwt.application.requests import LoginRequest, RegisterRequest
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
