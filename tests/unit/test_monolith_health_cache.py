@@ -7,6 +7,29 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 
+def test_monolith_health_probe_uses_lightweight_asgi_call():
+    app_module = importlib.import_module("monolith_fastapi.app")
+
+    service_app = FastAPI()
+
+    @service_app.get("/health")
+    async def health():
+        return {"status": "ok"}
+
+    mount = app_module.ServiceMount(
+        name="auth",
+        mount_path="/auth",
+        app_factory=lambda: service_app,
+        health_path="/health",
+    )
+
+    ok, status_code, error = app_module._probe_service_health(service_app, mount)
+
+    assert ok is True
+    assert status_code == 200
+    assert error is None
+
+
 def test_monolith_health_uses_cached_snapshot(monkeypatch):
     monkeypatch.setenv("JWT_SECRET", "test-secret")
     monkeypatch.setenv("JWT_SECRET_KEY", "test-secret")

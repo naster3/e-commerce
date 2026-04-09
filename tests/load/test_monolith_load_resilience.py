@@ -152,10 +152,10 @@ def _register_and_login() -> Dict[str, Any]:
         "last_name": "Runner",
     }
 
-    register = _request("POST", "/auth/auth/register", json=payload)
+    register = _request("POST", "/auth/register", json=payload)
     assert register.status_code in (201, 409), register.text
 
-    login = _request("POST", "/auth/auth/login", json={"email": email, "password": password})
+    login = _request("POST", "/auth/login", json={"email": email, "password": password})
     assert login.status_code == 200, login.text
     body = login.json()
     assert body.get("access_token")

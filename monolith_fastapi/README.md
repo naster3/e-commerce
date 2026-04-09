@@ -66,6 +66,6 @@ pnpm run dev:all:stop
 
 ## Notas tecnicas
 
-- El gateway usa carga dinamica para evitar colisiones de imports entre servicios legacy.
+- El gateway usa carga dinamica para evitar colisiones de imports entre servicios aislados.
 - `payment-service` se carga al final y se mantiene en memoria porque usa imports relativos perezosos.
 - Si un modulo no carga por dependencias faltantes, el gateway sigue levantando y lo reporta en `GET /health`.

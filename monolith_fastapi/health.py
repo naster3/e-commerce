@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import threading
 import time
 from dataclasses import dataclass
@@ -20,11 +21,45 @@ class HealthCache:
 
 
 def probe_service_health(service_app: Any, mount: Any) -> tuple[bool, int | None, str | None]:
-    from fastapi.testclient import TestClient
+    async def _call_health_endpoint() -> int:
+        status_code: int | None = None
+        request_sent = False
 
-    with TestClient(service_app) as client:
-        response = client.get(mount.health_path)
-    return 200 <= response.status_code < 300, response.status_code, None
+        async def receive() -> dict[str, Any]:
+            nonlocal request_sent
+            if not request_sent:
+                request_sent = True
+                return {"type": "http.request", "body": b"", "more_body": False}
+            await asyncio.sleep(0)
+            return {"type": "http.disconnect"}
+
+        async def send(message: dict[str, Any]) -> None:
+            nonlocal status_code
+            if message["type"] == "http.response.start":
+                status_code = int(message["status"])
+
+        await service_app(
+            {
+                "type": "http",
+                "asgi": {"version": "3.0", "spec_version": "2.3"},
+                "http_version": "1.1",
+                "method": "GET",
+                "scheme": "http",
+                "path": mount.health_path,
+                "raw_path": mount.health_path.encode("utf-8"),
+                "query_string": b"",
+                "headers": [],
+                "client": ("127.0.0.1", 0),
+                "server": ("testserver", 80),
+                "root_path": "",
+            },
+            receive,
+            send,
+        )
+        return status_code or 500
+
+    status_code = asyncio.run(_call_health_endpoint())
+    return 200 <= status_code < 300, status_code, None
 
 
 def build_health_snapshot(

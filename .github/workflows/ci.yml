@@ -14,7 +14,6 @@ concurrency:
 jobs:
   secret-manager-preflight:
     name: Secret Manager Production Preflight
-    if: ${{ secrets.PROD_SECRETS_PROVIDER != '' }}
     runs-on: ubuntu-latest
     env:
       APP_ENV: production
@@ -29,15 +28,22 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
+        if: ${{ env.SECRETS_PROVIDER != '' }}
         with:
           python-version: "3.12"
 
+      - name: Skip when production secret manager is not configured
+        if: ${{ env.SECRETS_PROVIDER == '' }}
+        run: echo "Skipping secret manager preflight because PROD_SECRETS_PROVIDER is not configured."
+
       - name: Install python dependencies
+        if: ${{ env.SECRETS_PROVIDER != '' }}
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
       - name: Validate production secret manager connectivity
+        if: ${{ env.SECRETS_PROVIDER != '' }}
         run: python scripts/security/verify_secret_manager.py
 
   backend-contracts:

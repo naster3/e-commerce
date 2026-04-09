@@ -59,18 +59,13 @@ class LazyApplication:
 
 
 def load_module_from_file(module_name: str, file_path: Path, root_dir: Path) -> Any:
-    sys.path.insert(0, str(root_dir))
-    try:
-        spec = importlib.util.spec_from_file_location(module_name, str(file_path))
-        if spec is None or spec.loader is None:
-            raise RuntimeError(f"Cannot load module spec for {file_path}")
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[module_name] = module
-        spec.loader.exec_module(module)
-        return module
-    finally:
-        if sys.path and sys.path[0] == str(root_dir):
-            sys.path.pop(0)
+    spec = importlib.util.spec_from_file_location(module_name, str(file_path))
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Cannot load module spec for {file_path}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[module_name] = module
+    spec.loader.exec_module(module)
+    return module
 
 
 def load_service_app(
@@ -91,7 +86,7 @@ def load_service_app(
 def load_auth_app() -> Any:
     return load_service_app(
         module_name="monolith_fastapi_auth_app_module",
-        file_path=ROOT / "login_jwt" / "fastapi_app.py",
+        file_path=ROOT / "login_jwt" / "app.py",
         root_dir=ROOT / "login_jwt",
         app_builder=lambda module: module.create_app(auth_env(), router_prefix=""),
     )

@@ -122,7 +122,7 @@ def create_application() -> FastAPI:
         }
 
     @app.get("/health")
-    async def health():
+    def health():
         payload = get_cached_health_snapshot(
             health_cache,
             mounts,
@@ -136,12 +136,6 @@ def create_application() -> FastAPI:
             status_code=200 if payload["status"] == "healthy" else 503,
             content=payload,
         )
-
-    auth_app = loaded_apps.get("auth")
-    if auth_app is not None:
-        app.mount("/auth/auth", auth_app, name="auth-legacy")
-    elif not eager_service_load:
-        app.mount("/auth/auth", LazyApplication(lambda: ensure_service_loaded("auth", mounts["auth"])), name="auth-legacy")
 
     for name, mount in mounts.items():
         service_app = loaded_apps.get(name)

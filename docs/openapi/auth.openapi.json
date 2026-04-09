@@ -18,37 +18,37 @@
         "summary": "Service health"
       }
     },
-    "/auth/auth/register": {
+    "/auth/register": {
       "post": {
         "operationId": "registerUser",
         "summary": "Register a new user"
       }
     },
-    "/auth/auth/login": {
+    "/auth/login": {
       "post": {
         "operationId": "loginUser",
         "summary": "Login and receive JWT tokens"
       }
     },
-    "/auth/auth/refresh": {
+    "/auth/refresh": {
       "post": {
         "operationId": "refreshToken",
         "summary": "Refresh access token"
       }
     },
-    "/auth/auth/logout": {
+    "/auth/logout": {
       "post": {
         "operationId": "logoutUser",
         "summary": "Logout and revoke token"
       }
     },
-    "/auth/auth/me": {
+    "/auth/me": {
       "get": {
         "operationId": "getCurrentUser",
         "summary": "Get authenticated user profile"
       }
     },
-    "/auth/auth/change-password": {
+    "/auth/change-password": {
       "post": {
         "operationId": "changePassword",
         "summary": "Change user password"

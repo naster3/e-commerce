@@ -22,7 +22,7 @@ OPENAPI_DIR = ROOT_DIR / "docs" / "openapi"
 CHANGELOG_PATH = ROOT_DIR / "docs" / "api" / "CHANGELOG.md"
 HTTP_METHODS = {"GET", "POST", "PUT", "PATCH", "DELETE"}
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
-LEGACY_MODULES = [
+GENERIC_SERVICE_MODULES = [
     "config",
     "api",
     "routes",
@@ -60,10 +60,10 @@ SERVICE_SPECS: Dict[str, Path] = {
 
 SERVICE_APPS: Dict[str, ServiceAppSource] = {
     "auth": ServiceAppSource(
-        entrypoint=ROOT_DIR / "login_jwt" / "fastapi_app.py",
+        entrypoint=ROOT_DIR / "login_jwt" / "app.py",
         mount_prefix="/auth",
         module_name="contract_auth_fastapi_app_module",
-        build_app=lambda module: module.create_app("testing"),
+        build_app=lambda module: module.create_app("testing", router_prefix=""),
     ),
     "catalog": ServiceAppSource(
         entrypoint=ROOT_DIR / "sanity_services" / "fastapi" / "app.py",
@@ -113,8 +113,8 @@ def _temporary_sys_path(*paths: Path):
 
 
 FRONTEND_CONTRACT: Set[Tuple[str, str]] = {
-    ("POST", "/auth/auth/register"),
-    ("POST", "/auth/auth/login"),
+    ("POST", "/auth/register"),
+    ("POST", "/auth/login"),
     ("GET", "/catalog/api/products"),
     ("GET", "/catalog/api/products/{product_id}"),
     ("GET", "/catalog/api/products/search"),
@@ -178,10 +178,10 @@ def _join_mount(prefix: str, path: str) -> str:
     return _normalize_path(f"{clean_prefix}/{path.lstrip('/')}")
 
 
-def _purge_legacy_modules(service_root: Path) -> None:
+def _purge_service_modules(service_root: Path) -> None:
     service_scope = str(service_root.parent)
     for name in list(sys.modules.keys()):
-        if not any(name == alias or name.startswith(f"{alias}.") for alias in LEGACY_MODULES):
+        if not any(name == alias or name.startswith(f"{alias}.") for alias in GENERIC_SERVICE_MODULES):
             continue
         module = sys.modules.get(name)
         module_file = getattr(module, "__file__", "") if module is not None else ""
@@ -191,7 +191,7 @@ def _purge_legacy_modules(service_root: Path) -> None:
 
 def _load_service_app(source: ServiceAppSource):
     _seed_runtime_env()
-    _purge_legacy_modules(source.entrypoint.parent)
+    _purge_service_modules(source.entrypoint.parent)
     sys.modules.pop(source.module_name, None)
 
     spec = importlib.util.spec_from_file_location(source.module_name, str(source.entrypoint))
@@ -213,7 +213,7 @@ def _load_module_from_file(
 ):
     with _temporary_sys_path(*extra_sys_paths):
         if purge_service_root is not None:
-            _purge_legacy_modules(purge_service_root)
+            _purge_service_modules(purge_service_root)
         sys.modules.pop(module_name, None)
         spec = importlib.util.spec_from_file_location(module_name, str(file_path))
         if spec is None or spec.loader is None:

@@ -87,12 +87,12 @@ def _register_and_login() -> Dict[str, Any]:
         "last_name": "Runtime",
     }
 
-    register_response = _request("POST", "/auth/auth/register", json=register_payload)
+    register_response = _request("POST", "/auth/register", json=register_payload)
     assert register_response.status_code in (201, 409), register_response.text
 
     login_response = _request(
         "POST",
-        "/auth/auth/login",
+        "/auth/login",
         json={"email": email, "password": password},
     )
     assert login_response.status_code == 200, login_response.text
