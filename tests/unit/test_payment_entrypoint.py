@@ -51,7 +51,7 @@ def test_payment_run_module_uses_factory_import_string_for_uvicorn(monkeypatch):
     module.run()
 
     assert captured == {
-        "app_path": "fastapi_app:create_app",
+        "app_path": "entrypoint:create_app",
         "host": getattr(module.settings, "HOST", "127.0.0.1"),
         "port": module.settings.PORT,
         "reload": module.settings.DEBUG,

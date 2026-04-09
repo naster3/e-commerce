@@ -1,2 +1,2 @@
-"""Infrastructure layer for payment-service."""
+"""Infraestructura del servicio de pagos."""
 

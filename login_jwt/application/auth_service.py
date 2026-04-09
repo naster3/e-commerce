@@ -22,7 +22,17 @@ from .token_lifecycle import cleanup_expired_tokens, issue_refresh_token
 
 
 class AuthService:
-    """Orquesta los flujos de auth usando SQLAlchemy y utilidades JWT."""
+    """Orquesta los flujos principales de autenticación.
+
+    El objetivo de esta clase es ofrecer una fachada estable a los routers:
+    - recibe payloads ya parseados o estructuras equivalentes,
+    - consulta y modifica el estado persistido,
+    - delega detalles de JWT a `TokenManager`,
+    - y mantiene la lógica de sesión en un solo punto.
+
+    No renderiza respuestas HTTP por sí sola; devuelve `(status_code, payload)`
+    para que la capa API decida cómo serializar la respuesta.
+    """
 
     def __init__(self, db: Session, token_manager: TokenManager, settings: Any | None = None):
         self.db = db
@@ -31,6 +41,8 @@ class AuthService:
 
     @property
     def password_hash_rounds(self) -> int:
+        """Lee el costo bcrypt desde settings con fallback seguro."""
+
         return int(getattr(self.settings, "BCRYPT_LOG_ROUNDS", 12))
 
     def cleanup_expired_tokens(self) -> None:
@@ -44,6 +56,14 @@ class AuthService:
         return issue_refresh_token(self.db, self.token_manager, user)
 
     def register(self, data: RegisterRequest | RequestPayload) -> tuple[int, dict]:
+        """Registra un usuario nuevo si email y username siguen libres.
+
+        El flujo hace tres cosas clave:
+        - normaliza el email,
+        - valida unicidad de identidad,
+        - y persiste el usuario con hash de contraseña, nunca con texto plano.
+        """
+
         payload = validate_payload(RegisterRequest, data)
         email = payload.email.lower().strip()
 
@@ -69,6 +89,15 @@ class AuthService:
         return 201, {"message": "User registered successfully", "user": user.to_dict()}
 
     def login(self, data: LoginRequest | RequestPayload) -> tuple[int, dict]:
+        """Autentica al usuario y emite un nuevo par access/refresh.
+
+        Antes de autenticar se ejecuta una limpieza oportunista para sacar
+        tokens ya inútiles de la base de datos. Después:
+        - busca al usuario,
+        - aplica la política simple de bloqueo por intentos fallidos,
+        - y solo si la contraseña coincide emite credenciales nuevas.
+        """
+
         payload = validate_payload(LoginRequest, data)
         self.cleanup_expired_tokens()
         user = self.db.query(User).filter(User.email == payload.email.lower().strip()).first()
@@ -84,6 +113,8 @@ class AuthService:
             }
 
         if not user.check_password(payload.password):
+            # El contador se persiste para que el bloqueo sobreviva a reinicios
+            # del proceso y no dependa del estado en memoria.
             user.failed_login_attempts += 1
             if user.failed_login_attempts >= 5:
                 user.is_active = False
@@ -108,7 +139,14 @@ class AuthService:
         }
 
     def refresh(self, refresh_context: dict[str, Any]) -> tuple[int, dict]:
-        """Rota un refresh token de un solo uso por un nuevo par de tokens."""
+        """Rota un refresh token de un solo uso por un nuevo par de tokens.
+
+        `refresh_context` ya viene validado por la capa de seguridad. Aquí solo
+        se completa la parte de negocio:
+        - confirmar que el usuario sigue activo,
+        - invalidar el refresh actual,
+        - y emitir uno nuevo junto con un access token fresco.
+        """
 
         self.cleanup_expired_tokens()
         refresh_payload = refresh_context["payload"]
@@ -138,6 +176,13 @@ class AuthService:
         access_payload: dict[str, Any],
         data: LogoutRequest | RequestPayload,
     ) -> tuple[int, dict]:
+        """Cierra la sesión actual y, si llega, revoca también el refresh token.
+
+        El access token se revoca siempre usando su payload autenticado. El
+        refresh token es opcional porque algunos clientes pueden cerrar sesión
+        sin reenviarlo; cuando sí llega, se valida y se marca como revocado.
+        """
+
         self.cleanup_expired_tokens()
         current_user_id = int(str(access_payload.get("sub")))
         revoke_access_token(self.db, access_payload, reason="logout", user_id=current_user_id)
@@ -147,6 +192,8 @@ class AuthService:
             try:
                 refresh_payload = self.token_manager.decode_token(str(refresh_token_value))
             except jwt.InvalidTokenError:
+                # Si el cliente envía un refresh inválido no seguimos con un
+                # estado ambiguo. Se aborta la operación asociada a ese token.
                 self.db.rollback()
                 return 400, {"message": "Invalid refresh token provided"}
 
@@ -164,6 +211,8 @@ class AuthService:
         return 200, {"message": "Logout successful"}
 
     def get_me(self, user: User) -> tuple[int, dict]:
+        """Devuelve la representación segura del usuario autenticado."""
+
         return 200, {"user": user.to_dict()}
 
     def change_password(
@@ -172,12 +221,24 @@ class AuthService:
         access_payload: dict[str, Any],
         data: ChangePasswordRequest | RequestPayload,
     ) -> tuple[int, dict]:
+        """Actualiza la contraseña y corta sesiones previas.
+
+        Este flujo fuerza una invalidación amplia:
+        - cambia el hash,
+        - revoca todos los refresh tokens activos del usuario,
+        - y revoca el access token actual por `jti`.
+
+        Así evitamos que credenciales emitidas antes del cambio sigan vivas.
+        """
+
         payload = validate_payload(ChangePasswordRequest, data)
         if not user.check_password(payload.current_password):
             return 401, {"message": "Current password is incorrect"}
 
         user.set_password(payload.new_password, rounds=self.password_hash_rounds)
         now_utc = datetime.now(UTC)
+        # Se revocan en bloque todos los refresh activos del usuario para que
+        # ningún dispositivo conserve una sesión larga anterior al cambio.
         (
             self.db.query(RefreshToken)
             .filter(RefreshToken.user_id == user.id, RefreshToken.revoked.is_(False))

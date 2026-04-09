@@ -19,7 +19,7 @@ class StructuredLogger(logging.Logger):
         self,
         level: int,
         msg: str,
-        extra: Dict[str, Any] = None,
+        extra: Dict[str, Any] | None = None,
         **kwargs
     ):
         """

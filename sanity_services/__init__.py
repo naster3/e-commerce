@@ -1,21 +1,5 @@
-# Contenido para cada archivo __init__.py en los módulos
+"""Paquete del servicio de catalogo Sanity."""
 
-# config/__init__.py
-"""
-Módulo de configuración
-"""
+from .app import app, create_app, run
 
-# routes/__init__.py
-"""
-Módulo de rutas
-"""
-
-# services/__init__.py
-"""
-Módulo de servicios
-"""
-
-# utils/__init__.py
-"""
-Módulo de utilidades
-"""
+__all__ = ["app", "create_app", "run"]

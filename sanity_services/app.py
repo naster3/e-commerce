@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
-import importlib.util
 import sys
 from pathlib import Path
+
+from shared.http import LazyApplication
+from shared.runtime import load_module_from_file, print_startup_banner, run_uvicorn_factory_app, runtime_settings_from_config
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 SERVICE_ROOT = Path(__file__).resolve().parent
@@ -22,18 +24,7 @@ _prioritize_path(SERVICE_ROOT)
 
 def _load_fastapi_module():
     module_name = "sanity_catalog_fastapi_app_module"
-    existing = sys.modules.get(module_name)
-    if existing is not None:
-        return existing
-
-    spec = importlib.util.spec_from_file_location(module_name, SERVICE_ROOT / "fastapi" / "app.py")
-    if spec is None or spec.loader is None:
-        raise RuntimeError("Cannot load catalog FastAPI app module")
-
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[module_name] = module
-    spec.loader.exec_module(module)
-    return module
+    return load_module_from_file(module_name, SERVICE_ROOT / "fastapi" / "app.py")
 
 
 def create_app():
@@ -41,21 +32,37 @@ def create_app():
     return module.create_app()
 
 
-app = create_app()
+app = LazyApplication(create_app)
+
+
+def get_runtime_settings() -> tuple[str, int, bool]:
+    module = _load_fastapi_module()
+    config = module.Config
+    return runtime_settings_from_config(config)
+
+
+def run() -> None:
+    module = _load_fastapi_module()
+    config = module.Config
+    print_startup_banner(
+        "Sanity Products API",
+        [
+            ("Host", config.HOST),
+            ("Port", config.PORT),
+            ("Debug", config.DEBUG),
+            ("Sanity Project", config.SANITY_PROJECT_ID),
+            ("Dataset", config.SANITY_DATASET),
+        ],
+    )
+    host, port, debug = get_runtime_settings()
+    run_uvicorn_factory_app(
+        "sanity_services.app:create_app",
+        host=host,
+        port=port,
+        reload=debug,
+        app_dir=str(ROOT_DIR),
+    )
 
 
 if __name__ == "__main__":
-    import uvicorn
-
-    module = _load_fastapi_module()
-    config = module.Config
-    print("=" * 50)
-    print("Sanity Products API")
-    print("=" * 50)
-    print(f"Host: {config.HOST}")
-    print(f"Port: {config.PORT}")
-    print(f"Debug: {config.DEBUG}")
-    print(f"Sanity Project: {config.SANITY_PROJECT_ID}")
-    print(f"Dataset: {config.SANITY_DATASET}")
-    print("=" * 50)
-    uvicorn.run(app, host=config.HOST, port=config.PORT, reload=config.DEBUG)
+    run()

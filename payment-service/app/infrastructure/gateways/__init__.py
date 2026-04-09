@@ -1,8 +1,9 @@
-"""Gateway adapters (modular entrypoints)."""
+"""Gateways concretos del servicio de pagos."""
 
 from .azul_gateway import AzulGateway
 from .base_gateway import PaymentGateway, PaymentResult
 from .gateway_factory import GatewayFactory
+from .mock_gateway import MockGateway
 from .stripe_gateway import StripeGateway
 
 __all__ = [
@@ -10,6 +11,6 @@ __all__ = [
     "PaymentResult",
     "StripeGateway",
     "AzulGateway",
+    "MockGateway",
     "GatewayFactory",
 ]
-

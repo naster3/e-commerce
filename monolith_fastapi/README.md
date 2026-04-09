@@ -14,7 +14,7 @@ en un solo proceso, mientras Sanity Studio/CMS se mantiene separado en
 
 - Auth: base `/auth`
 - Catalog (`sanity_services`): base `/catalog`
-- Cart (`shooping`): base `/cart`
+- Cart (`carrito`): base `/cart`
 - Orders: base `/orders`
 - Notifications: base `/notifications`
 - Payments: base `/payments`

@@ -106,11 +106,11 @@ from domain.value_objects.locale import Locale  # noqa: E402
 
 
 def _load_fastapi_module():
-    module_name = "notification_service_fastapi_app_module"
+    module_name = "notification_service_http_api_app_module"
     sys.modules.pop(module_name, None)
-    spec = importlib.util.spec_from_file_location(module_name, SERVICE_ROOT / "fastapi" / "app.py")
+    spec = importlib.util.spec_from_file_location(module_name, SERVICE_ROOT / "http_api" / "app.py")
     if spec is None or spec.loader is None:
-        raise RuntimeError("Cannot load notification fastapi app module")
+        raise RuntimeError("Cannot load notification http_api app module")
     module = importlib.util.module_from_spec(spec)
     sys.modules[module_name] = module
     spec.loader.exec_module(module)
@@ -237,9 +237,19 @@ class TemplateServiceStub(TemplateService):
 
 def _configure_jwt(monkeypatch, secret: str = "jwt-test-secret-key-with-min-32-bytes") -> None:
     active_auth_module = sys.modules.get("infrastructure.auth.jwt")
-    active_jwt_auth = getattr(active_auth_module, "jwt_auth", jwt_auth)
-    monkeypatch.setattr(active_jwt_auth.auth.config, "jwt_algorithm", "HS256")
-    monkeypatch.setattr(active_jwt_auth.auth.config, "jwt_secret_key", secret)
+    active_jwt_auth = getattr(active_auth_module, "jwt_auth", None)
+    active_http_module = sys.modules.get("notification_service_http_api_app_module")
+    runtime_jwt_auth = None
+    if active_http_module is not None and hasattr(active_http_module, "get_runtime"):
+        runtime_jwt_auth = active_http_module.get_runtime().jwt_auth
+
+    seen: set[int] = set()
+    for candidate in (runtime_jwt_auth, active_jwt_auth, jwt_auth):
+        if candidate is None or id(candidate) in seen:
+            continue
+        seen.add(id(candidate))
+        monkeypatch.setattr(candidate.auth.config, "jwt_algorithm", "HS256")
+        monkeypatch.setattr(candidate.auth.config, "jwt_secret_key", secret)
 
 
 def _override_runtime_attr(app_module, name: str, value) -> None:
@@ -520,7 +530,7 @@ def test_list_notifications_requires_auth_when_missing_credentials(monkeypatch):
 def test_list_notifications_rejects_api_key_for_user_endpoints(monkeypatch):
     app_module, client = _build_fastapi_client()
 
-    monkeypatch.setattr(
+    _override_runtime_attr(
         app_module,
         "get_notification_repo",
         lambda: types.SimpleNamespace(find_all=lambda **kwargs: [], count=lambda **kwargs: 0),
@@ -553,7 +563,7 @@ def test_list_notifications_allows_valid_jwt(monkeypatch):
     app_module, client = _build_fastapi_client()
 
     _configure_jwt(monkeypatch)
-    monkeypatch.setattr(
+    _override_runtime_attr(
         app_module,
         "get_notification_repo",
         lambda: types.SimpleNamespace(find_all=lambda **kwargs: [], count=lambda **kwargs: 0),

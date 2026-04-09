@@ -13,7 +13,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 
-from ...adapters import GatewayFactory
+from ...infrastructure.gateways import GatewayFactory
 from ...models import IdempotencyKey, Payment, PaymentStatus
 from ..dependencies import get_db
 

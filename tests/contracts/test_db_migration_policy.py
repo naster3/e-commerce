@@ -12,7 +12,7 @@ MANIFEST_PATH = DOCS_DIR / "migration_manifest.json"
 EXPECTED_SERVICES = {
     "login_jwt",
     "notification-service",
-    "shooping",
+    "carrito",
     "order-service",
     "payment-service",
 }
@@ -50,7 +50,7 @@ def test_runtime_auto_create_is_guarded_for_services_with_orm_bootstrap() -> Non
     guarded_apps = {
         "payment-service/app/app.py": "PAYMENT_AUTO_CREATE_SCHEMA",
         "notification-service/app.py": "NOTIFICATION_AUTO_CREATE_SCHEMA",
-        "shooping/app.py": "SHOPPING_AUTO_CREATE_SCHEMA",
+        "carrito/app.py": "SHOPPING_AUTO_CREATE_SCHEMA",
         "login_jwt/app.py": "AUTH_AUTO_CREATE_SCHEMA",
     }
 

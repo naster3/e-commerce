@@ -40,24 +40,20 @@ Si ejecutas solo este servicio, por defecto escucha en `http://127.0.0.1:5000`. 
 payment-service/
 |-- app/
 |   |-- fastapi/                  # App FastAPI nativa, lifecycle y routers
-|   |-- adapters/                 # Integraciones de gateways
-|   |-- application/             # Capa de aplicacion
-|   |-- config/                  # Settings centralizados
-|   |-- core/                    # Wrappers de compatibilidad
-|   |-- domain/                  # Modelos y schemas de dominio
-|   |-- infrastructure/          # Gateways e integraciones
-|   |-- models/                  # Modelos ORM
-|   |-- schemas/                 # Schemas HTTP
-|   |-- services/                # Servicios de negocio
+|   |-- application/services/     # Servicios de negocio
+|   |-- infrastructure/gateways/  # Integraciones de gateways
+|   |-- config/                   # Settings centralizados
+|   |-- models/                   # Modelos ORM
+|   |-- schemas/                  # Schemas HTTP
 |   |-- utils/                   # DB, auth, logging, runtime
-|   `-- app.py                   # Entrypoint ASGI de compatibilidad
+|   `-- app.py                   # Entrypoint ASGI interno del paquete
 |-- docs/                        # Guias y ejemplos
 |-- migrations/                  # SQL de migraciones
 |-- postman/                     # Colecciones y ambientes
 |-- tests/                       # Tests del servicio
 |-- Dockerfile
 |-- docker-compose.yml
-|-- fastapi_app.py               # Alias de compatibilidad
+|-- entrypoint.py                # Entrypoint publico del servicio
 |-- run.py
 `-- start.sh
 ```
@@ -170,4 +166,4 @@ Desde la raiz del repo:
 
 ## Estado
 
-Servicio migrado a FastAPI con routers nativos en `app/fastapi`. La mayor deuda restante esta en docs auxiliares y tooling standalone historico, no en el runtime principal.
+Servicio migrado a FastAPI con routers nativos en `app/fastapi`. `entrypoint.py` es ahora la superficie publica estable para gateway, tests y arranque standalone. La implementacion activa queda concentrada en `app/application/services` e `app/infrastructure/gateways`.

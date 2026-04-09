@@ -6,7 +6,7 @@ Fuente de verdad: `docs/db/migration_manifest.json`.
 
 1. `login_jwt`: `0001_baseline`
 2. `notification-service`: `0001_baseline`
-3. `shooping`: `0001_baseline`
+3. `carrito`: `0001_baseline`
 4. `order-service`: `001_initial` (Alembic)
 5. `payment-service`: `001_hardening`
 

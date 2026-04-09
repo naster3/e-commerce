@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import os
 import sys
-import threading
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -13,37 +12,8 @@ if str(ROOT_DIR) not in sys.path:
 
 from login_jwt.api.app import create_app as create_api_app
 from login_jwt.config.settings import get_config
-from shared.runtime import should_auto_create_schema
-
-
-class LazyApplication:
-    """Retrasa la construccion de FastAPI hasta la primera llamada ASGI.
-
-    Esto evita trabajo de arranque innecesario cuando el servicio se importa
-    desde el monolito o desde pruebas que solo necesitan el factory.
-    """
-
-    def __init__(self, builder):
-        self._builder = builder
-        self._app = None
-        self._lock = threading.Lock()
-
-    def _get_app(self):
-        app = self._app
-        if app is not None:
-            return app
-
-        with self._lock:
-            if self._app is None:
-                self._app = self._builder()
-            return self._app
-
-    async def __call__(self, scope, receive, send):
-        app = self._get_app()
-        await app(scope, receive, send)
-
-    def __getattr__(self, item):
-        return getattr(self._get_app(), item)
+from shared.http import LazyApplication
+from shared.runtime import runtime_settings_from_config, should_auto_create_schema
 
 
 def _config_name(config_name: str | None = None) -> str:
@@ -67,7 +37,7 @@ def get_runtime_settings(config_name: str | None = None) -> tuple[str, int, bool
     """Expone host, puerto y debug para arrancar Uvicorn de forma consistente."""
 
     service_config = get_config(_config_name(config_name))
-    return service_config.HOST, service_config.PORT, service_config.DEBUG
+    return runtime_settings_from_config(service_config)
 
 
 app = LazyApplication(create_app)

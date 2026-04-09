@@ -6,10 +6,10 @@
 
 - Runtime HTTP nativo en FastAPI.
 - Entrypoint principal en `payment-service/app/fastapi/`.
-- Compatibilidad mínima mantenida en `payment-service/app/app.py` y `payment-service/fastapi_app.py`.
+- Entrypoints vigentes en `payment-service/entrypoint.py` y `payment-service/app/app.py`.
 - Tooling standalone conservado en `docker-compose.yml`, `Dockerfile` y `start.sh`.
 
-## Qué hace
+## Que hace
 
 - Crea pagos.
 - Confirma pagos pendientes.
@@ -39,13 +39,14 @@ GET  /metrics
 
 ```text
 payment-service/
+|-- entrypoint.py           # entrypoint publico del servicio
 |-- app/fastapi/            # app factory, dependencies y routers
-|-- app/services/           # lógica de negocio
-|-- app/adapters/           # gateways de pago
+|-- app/application/services/ # logica de negocio
+|-- app/infrastructure/gateways/ # gateways de pago
 |-- app/models/             # modelos ORM
 |-- app/schemas/            # schemas HTTP
 |-- app/utils/              # db, auth, logging, runtime
-|-- docs/                   # documentación auxiliar
+|-- docs/                   # documentacion auxiliar
 |-- postman/                # colecciones y ambientes
 |-- tests/                  # pruebas del servicio
 |-- Dockerfile
@@ -54,13 +55,13 @@ payment-service/
 `-- start.sh
 ```
 
-## Operación
+## Operacion
 
 - Directo: `python payment-service\run.py`
 - Standalone Docker: `cd payment-service && docker compose up --build -d`
-- Vía gateway: prefijo `/payments`
+- Via gateway: prefijo `/payments`
 
-## Validación recomendada
+## Validacion recomendada
 
 ```bash
 .\.venv\Scripts\python.exe -m pytest tests\unit\test_fastapi_payment_app.py payment-service\tests\test_hardening.py -q

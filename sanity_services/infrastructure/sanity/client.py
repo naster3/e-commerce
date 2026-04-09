@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 from typing import Any, Dict, List, Optional
 from urllib.parse import quote, urlencode
 
@@ -108,6 +109,16 @@ class SanityClient:
         return " && ".join(conditions)
 
 
-sanity_service = SanityClient()
+@lru_cache(maxsize=1)
+def get_sanity_service() -> SanityClient:
+    return SanityClient()
 
-__all__ = ["SanityClient", "sanity_service"]
+
+class LazySanityServiceProxy:
+    def __getattr__(self, item: str) -> Any:
+        return getattr(get_sanity_service(), item)
+
+
+sanity_service = LazySanityServiceProxy()
+
+__all__ = ["SanityClient", "get_sanity_service", "sanity_service"]

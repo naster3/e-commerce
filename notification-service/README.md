@@ -14,8 +14,7 @@ Servicio de notificaciones del monorepo e-commerce. Expone una API FastAPI para 
 ```text
 notification-service/
 ├── app.py
-├── fastapi_app.py
-├── fastapi/
+├── http_api/
 ├── application/
 ├── config/
 ├── domain/
@@ -92,6 +91,6 @@ Servicios:
 ## Notas
 
 - `app.py` es el entrypoint principal del servicio.
-- `fastapi_app.py` se mantiene como alias de compatibilidad.
+- `http_api/` contiene la composición HTTP real y las rutas.
 - `notification_service_container.py` centraliza el wiring de repositorios y servicios.
 - El servicio soporta Redis y RabbitMQ, pero en desarrollo puede ejecutarse sin ambos si la ruta que pruebas no los necesita.

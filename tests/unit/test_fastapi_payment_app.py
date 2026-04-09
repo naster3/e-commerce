@@ -29,7 +29,7 @@ def test_payment_fastapi_health_and_missing_idempotency(monkeypatch):
         "DATABASE_URL",
         f"sqlite:///{(ROOT / '.runtime' / 'data' / 'payment_fastapi_test.db').as_posix()}",
     )
-    module = _load_module("test_payment_fastapi_app", ROOT / "payment-service" / "fastapi_app.py")
+    module = _load_module("test_payment_entrypoint", ROOT / "payment-service" / "entrypoint.py")
     monkeypatch.setattr(module.payment_dependencies.payment_auth, "verify_jwt", lambda token: {"user_id": "u1"})
 
     client = TestClient(module.create_app())
@@ -60,9 +60,9 @@ def test_payment_fastapi_import_restores_preloaded_app_alias(monkeypatch):
 
     preloaded_app = types.ModuleType("app")
     preloaded_app.__file__ = str(ROOT / "external-app.py")
-    sys.modules["app"] = preloaded_app
+    monkeypatch.setitem(sys.modules, "app", preloaded_app)
 
-    module = _load_module("test_payment_fastapi_app_isolated", ROOT / "payment-service" / "fastapi_app.py")
+    module = _load_module("test_payment_entrypoint_isolated", ROOT / "payment-service" / "entrypoint.py")
 
     assert module.app is not None
     assert sys.modules.get("app") is preloaded_app

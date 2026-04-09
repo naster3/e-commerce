@@ -8,7 +8,7 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse, PlainTextResponse
 from sqlalchemy import text
 
-from ...adapters import GatewayFactory
+from ...infrastructure.gateways import GatewayFactory
 from ...config import settings
 from ...models import Payment, PaymentStatus
 from ..dependencies import get_db

@@ -62,7 +62,7 @@ pytest-cache-files-*/
 
 # additional services
 /sanity_services/.env
-/shooping/backend/.env
+/carrito/backend/.env
 /.runtime
 /.cache
 /postgres_credenciales.txt

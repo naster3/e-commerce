@@ -153,7 +153,7 @@ jobs:
           payment-service
           sanity_services
           shared
-          shooping
+          carrito
           -ll
           -x */tests/*
 

@@ -76,7 +76,7 @@ def _write_fake_service(service_root: Path, *, service_name: str) -> Path:
 
 def test_monolith_service_loader_does_not_leak_generic_aliases(tmp_path):
     order_root = tmp_path / "order-service"
-    cart_root = tmp_path / "shooping"
+    cart_root = tmp_path / "carrito"
     notification_root = tmp_path / "notification-service"
     service_roots = (order_root, cart_root, notification_root)
 

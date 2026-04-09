@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import logging
 from contextlib import contextmanager
+from typing import Any
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, scoped_session, sessionmaker
@@ -32,7 +33,7 @@ def init_db():
         if db_url.startswith("postgresql://"):
             db_url = db_url.replace("postgresql://", "postgresql+psycopg://", 1)
 
-        engine_kwargs = {
+        engine_kwargs: dict[str, Any] = {
             "echo": db_config.echo,
         }
 

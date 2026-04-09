@@ -122,3 +122,17 @@ def test_internal_error_not_leaked(client, monkeypatch):
     assert response.status_code == 500
     assert body["success"] is False
     assert "db password leaked" not in text
+
+
+def test_query_endpoint_stays_disabled_without_explicit_flag(monkeypatch):
+    monkeypatch.setenv("SANITY_PROJECT_ID", "demo-project")
+    monkeypatch.setenv("SANITY_TOKEN", "demo-token")
+    monkeypatch.setenv("SANITY_DATASET", "production")
+    monkeypatch.setenv("DEBUG", "true")
+    monkeypatch.delenv("SANITY_DEBUG_QUERY_ENABLED", raising=False)
+
+    app = catalog_fastapi_app.create_app()
+    with TestClient(app) as test_client:
+        response = test_client.post("/api/products/query", json={"query": '*[_type == "product"]'})
+
+    assert response.status_code == 403

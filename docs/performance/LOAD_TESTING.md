@@ -38,7 +38,7 @@ Report output:
 
 ## Runtime Tuning Knobs
 
-### DB Pools (order/shooping/notification/payment)
+### DB Pools (order/carrito/notification/payment)
 - `DB_POOL_SIZE`
 - `DB_MAX_OVERFLOW`
 - `DB_POOL_RECYCLE`

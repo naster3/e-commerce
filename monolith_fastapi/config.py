@@ -4,16 +4,14 @@ from __future__ import annotations
 
 import os
 
+from shared.http import resolve_cors_origins, split_csv
+
 DEFAULT_LOCAL_CORS_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
     "http://localhost:4173",
     "http://127.0.0.1:4173",
 ]
-
-
-def _split_csv(raw_value: str) -> list[str]:
-    return [item.strip() for item in raw_value.split(",") if item.strip()]
 
 
 def app_env(default: str = "development") -> str:
@@ -39,7 +37,7 @@ def required_services(default_services: list[str]) -> list[str]:
     raw_value = os.getenv("MONOLITH_REQUIRED_SERVICES")
     if raw_value is None:
         return default_services
-    return _split_csv(raw_value)
+    return split_csv(raw_value)
 
 
 def health_cache_ttl_seconds() -> float:
@@ -48,5 +46,4 @@ def health_cache_ttl_seconds() -> float:
 
 def cors_origins() -> list[str]:
     raw_value = os.getenv("CORS_ORIGINS", "")
-    return _split_csv(raw_value) or list(DEFAULT_LOCAL_CORS_ORIGINS)
-
+    return resolve_cors_origins(raw_value, default=DEFAULT_LOCAL_CORS_ORIGINS)

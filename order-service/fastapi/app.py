@@ -21,14 +21,15 @@ ROOT_DIR = SERVICE_ROOT.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+from shared.http import LazyApplication
 from shared.http.asgi import register_trace_middleware
 from shared.runtime import isolated_service_imports
-from shared.security.asgi import require_auth_dependency, require_roles_dependency
+from shared.security.asgi import build_auth_dependencies
 from shared.security.core import SharedAuth
 
 SERVICE_IMPORT_ROOTS = (
     ROOT_DIR / "order-service",
-    ROOT_DIR / "shooping",
+    ROOT_DIR / "carrito",
     ROOT_DIR / "notification-service",
 )
 
@@ -45,6 +46,14 @@ class OrderConfig(Protocol):
     CORS_ORIGINS: list[str]
 
 
+class BackgroundBootstrapFn(Protocol):
+    def __call__(self, *, logger: Any | None = None) -> Any: ...
+
+
+class BackgroundShutdownFn(Protocol):
+    def __call__(self, state: Any, *, logger: Any | None = None) -> None: ...
+
+
 @dataclass(frozen=True)
 class OrderRuntime:
     config: OrderConfig
@@ -54,34 +63,8 @@ class OrderRuntime:
     get_logger: LoggerFactory
     get_order_service: OrderServiceFactory
     create_orders_router: OrdersRouterFactory
-    bootstrap_background_workers: BackgroundBootstrap
-    shutdown_background_workers: BackgroundShutdown
-
-
-class LazyApplication:
-    def __init__(self, builder):
-        self._builder = builder
-        self._app: FastAPI | None = None
-        self._lock = threading.Lock()
-
-    def _get_app(self) -> FastAPI:
-        app = self._app
-        if app is not None:
-            return app
-
-        with self._lock:
-            if self._app is None:
-                self._app = self._builder()
-            app = self._app
-            assert app is not None
-            return app
-
-    async def __call__(self, scope, receive, send) -> None:
-        app = self._get_app()
-        await app(scope, receive, send)
-
-    def __getattr__(self, item: str):
-        return getattr(self._get_app(), item)
+    bootstrap_background_workers: BackgroundBootstrapFn
+    shutdown_background_workers: BackgroundShutdownFn
 
 
 def _load_runtime() -> OrderRuntime:
@@ -154,8 +137,12 @@ async def lifespan(app: FastAPI):
 
 def create_app() -> FastAPI:
     runtime = get_runtime()
-    require_auth = require_auth_dependency(runtime.order_auth, unauthorized_message="Autenticacion requerida")
-    require_internal_roles = require_roles_dependency(runtime.order_auth, "admin", "service")
+    auth_dependencies = build_auth_dependencies(
+        runtime.order_auth,
+        unauthorized_message="Autenticacion requerida",
+    )
+    require_auth = auth_dependencies.require_auth
+    require_internal_roles = auth_dependencies.require_roles("admin", "service")
 
     app = FastAPI(
         title="Order Service API",

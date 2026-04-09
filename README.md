@@ -10,7 +10,7 @@ Monorepo de e-commerce con frontend React + Vite, Sanity Studio y gateway FastAP
 - Servicios backend:
   - `login_jwt/`
   - `sanity_services/`
-  - `shooping/`
+  - `carrito/`
   - `order-service/`
   - `notification-service/`
   - `payment-service/`
@@ -171,7 +171,7 @@ sanity/
 monolith_fastapi/
 login_jwt/
 sanity_services/
-shooping/
+carrito/
 order-service/
 notification-service/
 payment-service/

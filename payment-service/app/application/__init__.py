@@ -1,2 +1,2 @@
-"""Application layer for payment-service."""
+"""Capa de aplicacion del servicio de pagos."""
 

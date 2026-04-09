@@ -40,15 +40,13 @@ sanity_services/
 |-- infrastructure/sanity/            # Cliente HTTP hacia Sanity
 |-- domain/validators/                # Reglas de validacion
 |-- config/                           # Configuracion del servicio
-|-- core/                             # Wrappers de compatibilidad
-|-- services/                         # Wrappers legacy minimos
-|-- validators/                       # Wrappers legacy minimos
+|-- core/                             # Compatibilidad minima restante
 |-- tests/                            # Tests del servicio
 |-- postman/                          # Colecciones y ambientes Postman
 |-- docker-compose.yml
 |-- docker-deploy.ps1
 |-- Dockerfile
-`-- fastapi_app.py                    # Alias de compatibilidad
+`-- __init__.py                       # API publica del paquete
 ```
 
 ## Endpoints principales
@@ -142,4 +140,4 @@ Desde la raiz del repo:
 
 ## Estado
 
-Servicio migrado a FastAPI. La ruta principal ya usa `application`, `infrastructure` y `domain` como capas activas; `services/` y `validators/` quedan solo como compatibilidad minima.
+Servicio migrado a FastAPI. La ruta principal ya usa `application`, `infrastructure` y `domain` como capas activas.

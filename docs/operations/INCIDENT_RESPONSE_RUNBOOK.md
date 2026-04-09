@@ -13,7 +13,7 @@ Applies to monolith modules:
 - `payment-service`
 - `notification-service`
 - `order-service`
-- `shooping`
+- `carrito`
 - gateway `monolith`
 
 ## Severity Levels

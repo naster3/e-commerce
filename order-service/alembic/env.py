@@ -12,7 +12,7 @@ SERVICE_ROOT = Path(__file__).resolve().parents[1]
 ROOT_DIR = SERVICE_ROOT.parent
 SERVICE_IMPORT_ROOTS = (
     ROOT_DIR / "order-service",
-    ROOT_DIR / "shooping",
+    ROOT_DIR / "carrito",
     ROOT_DIR / "notification-service",
 )
 

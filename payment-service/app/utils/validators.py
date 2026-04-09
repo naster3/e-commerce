@@ -98,8 +98,8 @@ def validate_amount(amount: float, min_amount: float = 0.01, max_amount: float =
         True si está dentro de los límites
     """
     try:
-        amount = float(amount)
-        return min_amount <= amount <= max_amount
+        amount_value = float(amount)
+        return min_amount <= amount_value <= max_amount
     except (ValueError, TypeError):
         return False
 
@@ -204,25 +204,25 @@ def validate_expiry_date(month: str, year: str) -> bool:
         True si es válida y no está expirada
     """
     try:
-        month = int(month)
-        year = int(year)
+        month_value = int(month)
+        year_value = int(year)
         
         # Validar mes
-        if month < 1 or month > 12:
+        if month_value < 1 or month_value > 12:
             return False
         
         # Convertir año de 2 dígitos a 4
-        if year < 100:
-            year += 2000
+        if year_value < 100:
+            year_value += 2000
         
         # Validar que no esté expirada
         from datetime import datetime
         now = datetime.now()
         
-        if year < now.year:
+        if year_value < now.year:
             return False
         
-        if year == now.year and month < now.month:
+        if year_value == now.year and month_value < now.month:
             return False
         
         return True

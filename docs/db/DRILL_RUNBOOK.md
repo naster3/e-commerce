@@ -6,7 +6,7 @@ Validate production readiness for backup, restore, and rollback with measurable 
 ## Scope
 - `login_jwt`
 - `notification-service`
-- `shooping`
+- `carrito`
 - `order-service`
 - `payment-service`
 

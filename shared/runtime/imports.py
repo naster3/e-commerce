@@ -5,6 +5,7 @@ from __future__ import annotations
 import sys
 from contextlib import contextmanager
 from pathlib import Path
+from types import ModuleType
 from typing import Any, Iterator
 
 
@@ -47,6 +48,28 @@ def _matches_any_service_root(module: Any, service_roots: tuple[Path, ...]) -> b
     return any(_is_within(origin, root) for root in service_roots)
 
 
+def load_module_from_file(
+    module_name: str,
+    file_path: Path,
+    *,
+    reuse_existing: bool = True,
+) -> ModuleType:
+    """Carga un modulo Python desde un path absoluto de archivo."""
+
+    existing = sys.modules.get(module_name)
+    if reuse_existing and isinstance(existing, ModuleType):
+        return existing
+
+    spec = __import__("importlib.util").util.spec_from_file_location(module_name, str(file_path))
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Cannot load module from {file_path}")
+
+    module = __import__("importlib.util").util.module_from_spec(spec)
+    sys.modules[module_name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
 @contextmanager
 def isolated_service_imports(
     *,
@@ -55,7 +78,9 @@ def isolated_service_imports(
     preserve_modules: set[str] | None = None,
 ) -> Iterator[None]:
     original_sys_path = list(sys.path)
-    module_snapshot = {name: sys.modules.get(name) for name in tuple(sys.modules.keys())}
+    module_snapshot: dict[str, ModuleType | None] = {
+        name: sys.modules.get(name) for name in tuple(sys.modules.keys())
+    }
     preserved = set(preserve_modules or set())
 
     try:
@@ -90,4 +115,8 @@ def isolated_service_imports(
             if original_module is _MISSING:
                 sys.modules.pop(module_name, None)
             elif current_module is not original_module:
-                sys.modules[module_name] = original_module
+                if original_module is None:
+                    sys.modules.pop(module_name, None)
+                else:
+                    assert isinstance(original_module, ModuleType)
+                    sys.modules[module_name] = original_module

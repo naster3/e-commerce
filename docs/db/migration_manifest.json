@@ -14,11 +14,11 @@
       "baseline_file": "notification-service/migrations/0001_baseline.sql",
       "rollback_file": "notification-service/migrations/rollback/0001_baseline_down.sql"
     },
-    "shooping": {
+    "carrito": {
       "migration_tool": "sql-baseline",
       "baseline_version": "0001_baseline",
-      "baseline_file": "shooping/migrations/0001_baseline.sql",
-      "rollback_file": "shooping/migrations/rollback/0001_baseline_down.sql"
+      "baseline_file": "carrito/migrations/0001_baseline.sql",
+      "rollback_file": "carrito/migrations/rollback/0001_baseline_down.sql"
     },
     "order-service": {
       "migration_tool": "alembic",

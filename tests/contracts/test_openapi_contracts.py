@@ -72,7 +72,7 @@ SERVICE_APPS: Dict[str, ServiceAppSource] = {
         build_app=lambda module: module.create_app(),
     ),
     "cart": ServiceAppSource(
-        entrypoint=ROOT_DIR / "shooping" / "fastapi" / "app.py",
+        entrypoint=ROOT_DIR / "carrito" / "fastapi" / "app.py",
         mount_prefix="/cart",
         module_name="contract_cart_fastapi_app_module",
         build_app=lambda module: module.create_app(),
@@ -84,13 +84,13 @@ SERVICE_APPS: Dict[str, ServiceAppSource] = {
         build_app=lambda module: module.create_app(),
     ),
     "payments": ServiceAppSource(
-        entrypoint=ROOT_DIR / "payment-service" / "fastapi_app.py",
+        entrypoint=ROOT_DIR / "payment-service" / "entrypoint.py",
         mount_prefix="/payments",
-        module_name="contract_payments_fastapi_app_module",
+        module_name="contract_payments_entrypoint_module",
         build_app=lambda module: module.create_app(),
     ),
     "notifications": ServiceAppSource(
-        entrypoint=ROOT_DIR / "notification-service" / "fastapi" / "app.py",
+        entrypoint=ROOT_DIR / "notification-service" / "http_api" / "app.py",
         mount_prefix="/notifications",
         module_name="contract_notifications_fastapi_app_module",
         build_app=lambda module: module.create_app(),
@@ -241,7 +241,7 @@ def _extract_lightweight_ops(service: str) -> Set[Tuple[str, str]] | None:
     if service == "catalog":
         module = _load_module_from_file(
             "contract_catalog_fastapi_routes_module",
-            ROOT_DIR / "sanity_services" / "fastapi" / "catalog_fastapi_routes.py",
+            ROOT_DIR / "sanity_services" / "fastapi" / "routes" / "catalog.py",
             extra_sys_paths=(ROOT_DIR,),
             purge_service_root=ROOT_DIR / "sanity_services" / "fastapi",
         )
@@ -280,9 +280,9 @@ def _extract_lightweight_ops(service: str) -> Set[Tuple[str, str]] | None:
     if service == "cart":
         module = _load_module_from_file(
             "contract_cart_fastapi_routes_module",
-            ROOT_DIR / "shooping" / "fastapi" / "cart_fastapi_routes.py",
+            ROOT_DIR / "carrito" / "fastapi" / "routes.py",
             extra_sys_paths=(ROOT_DIR,),
-            purge_service_root=ROOT_DIR / "shooping" / "fastapi",
+            purge_service_root=ROOT_DIR / "carrito" / "fastapi",
         )
         router = module.create_cart_router(
             get_cart_service=lambda: None,
@@ -322,13 +322,13 @@ def _extract_lightweight_ops(service: str) -> Set[Tuple[str, str]] | None:
     if service == "notifications":
         module = _load_module_from_file(
             "contract_notification_fastapi_routes_module",
-            ROOT_DIR / "notification-service" / "fastapi" / "notification_fastapi_routes.py",
+            ROOT_DIR / "notification-service" / "http_api" / "routes.py",
             extra_sys_paths=(
                 ROOT_DIR,
                 ROOT_DIR / "notification-service",
-                ROOT_DIR / "notification-service" / "fastapi",
+                ROOT_DIR / "notification-service" / "http_api",
             ),
-            purge_service_root=ROOT_DIR / "notification-service" / "fastapi",
+            purge_service_root=ROOT_DIR / "notification-service" / "http_api",
         )
         db = SimpleNamespace(get_session=lambda: None)
         redis_client = SimpleNamespace(ping=lambda: True)

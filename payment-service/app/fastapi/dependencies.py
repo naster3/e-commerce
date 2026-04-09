@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import hashlib
-import json
-from typing import Any
+from typing import Any, cast
 
 from fastapi import Request
 from sqlalchemy.orm import Session
@@ -13,10 +11,21 @@ from ..config import settings
 from ..models import IdempotencyKey
 from ..utils import database as database_utils
 from ..utils.auth import _auth as payment_auth
-from shared.security.asgi import require_auth_dependency
+from shared.http import (
+    JsonBodyError,
+    get_idempotency_key,
+    idempotency_conflict_payload,
+    missing_idempotency_payload,
+    parse_int_query_value,
+    parse_json_object,
+    request_hash,
+)
+from shared.security.asgi import build_auth_dependencies
 
-
-require_auth = require_auth_dependency(payment_auth, unauthorized_message="Autenticacion requerida")
+require_auth = build_auth_dependencies(
+    payment_auth,
+    unauthorized_message="Autenticacion requerida",
+).require_auth
 
 
 def get_db():
@@ -28,56 +37,27 @@ def get_db():
 
 
 async def parse_json_body(request: Request, *, required: bool) -> tuple[dict[str, Any] | None, tuple[dict[str, Any], int] | None]:
-    if not required and not request.headers.get("content-length"):
-        return {}, None
     try:
-        data = await request.json()
-    except Exception:
+        data = await parse_json_object(request, required=required)
+    except JsonBodyError as exc:
         return None, ({
             "error": "INVALID_JSON",
-            "message": "El cuerpo debe ser un JSON valido",
-            "trace_id": getattr(request.state, "trace_id", None),
-        }, 400)
-    if data is None and required:
-        return None, ({
-            "error": "INVALID_JSON",
-            "message": "El cuerpo JSON es requerido",
-            "trace_id": getattr(request.state, "trace_id", None),
-        }, 400)
-    if not isinstance(data, dict):
-        return None, ({
-            "error": "INVALID_JSON",
-            "message": "El cuerpo JSON debe ser un objeto",
+            "message": str(exc),
             "trace_id": getattr(request.state, "trace_id", None),
         }, 400)
     return data, None
 
 
 def parse_int_query_param(raw_value: str | None, *, default: int, min_value: int = 0, max_value: int | None = None):
-    if raw_value in (None, ""):
-        return default, None
-    try:
-        value = int(raw_value)
-    except ValueError:
-        return None, "El parametro debe ser un entero valido"
-    if value < min_value:
-        return None, f"El parametro debe ser >= {min_value}"
-    if max_value is not None and value > max_value:
-        return None, f"El parametro debe ser <= {max_value}"
-    return value, None
-
-
-def get_idempotency_key(request: Request) -> str | None:
-    value = request.headers.get("Idempotency-Key")
-    if not value:
-        return None
-    value = value.strip()
-    return value or None
-
-
-def request_hash(payload: dict[str, Any]) -> str:
-    serialized = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
-    return hashlib.sha256(serialized.encode("utf-8")).hexdigest()
+    return parse_int_query_value(
+        raw_value,
+        default=default,
+        min_value=min_value,
+        max_value=max_value,
+        invalid_message="El parametro debe ser un entero valido",
+        min_message_template="El parametro debe ser >= {min_value}",
+        max_message_template="El parametro debe ser <= {max_value}",
+    )
 
 
 def find_idempotency_record(
@@ -133,11 +113,10 @@ def enforce_idempotency(
     trace_id = getattr(request.state, "trace_id", None)
     idempotency_key = get_idempotency_key(request)
     if not idempotency_key:
-        return None, None, ({
-            "error": "MISSING_IDEMPOTENCY_KEY",
-            "message": "Header Idempotency-Key es requerido",
-            "trace_id": trace_id,
-        }, 400)
+        return None, None, (
+            missing_idempotency_payload(error="MISSING_IDEMPOTENCY_KEY", trace_id=trace_id),
+            400,
+        )
 
     req_hash = request_hash(payload)
     record = find_idempotency_record(
@@ -151,15 +130,16 @@ def enforce_idempotency(
 
     stored_hash = str(record.request_hash)
     if stored_hash != req_hash:
-        return idempotency_key, req_hash, ({
-            "error": "IDEMPOTENCY_CONFLICT",
-            "message": "La clave de idempotencia ya fue usada para otra solicitud",
-            "trace_id": trace_id,
-        }, 409)
+        return idempotency_key, req_hash, (
+            idempotency_conflict_payload(error="IDEMPOTENCY_CONFLICT", trace_id=trace_id),
+            409,
+        )
 
-    cached_body = dict(record.response_body or {})
+    cached_response_body = cast(Any, record.response_body)
+    cached_body = dict(cached_response_body or {})
     cached_body["trace_id"] = trace_id
-    return idempotency_key, req_hash, (cached_body, int(record.response_status))
+    cached_status = cast(Any, record.response_status)
+    return idempotency_key, req_hash, (cached_body, int(cached_status))
 
 
 def maybe_store_idempotency(

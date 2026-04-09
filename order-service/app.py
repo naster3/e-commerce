@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-import importlib.util
-import sys
 from pathlib import Path
+
+from shared.runtime import load_module_from_file, run_uvicorn_factory_app, runtime_settings_from_config
 
 SERVICE_ROOT = Path(__file__).resolve().parent
 ROOT_DIR = SERVICE_ROOT.parent
@@ -12,18 +12,7 @@ ROOT_DIR = SERVICE_ROOT.parent
 
 def _load_fastapi_module():
     module_name = "order_service_fastapi_app_module"
-    existing = sys.modules.get(module_name)
-    if existing is not None:
-        return existing
-
-    spec = importlib.util.spec_from_file_location(module_name, SERVICE_ROOT / "fastapi" / "app.py")
-    if spec is None or spec.loader is None:
-        raise RuntimeError("Cannot load order FastAPI app module")
-
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[module_name] = module
-    spec.loader.exec_module(module)
-    return module
+    return load_module_from_file(module_name, SERVICE_ROOT / "fastapi" / "app.py")
 
 
 def create_app():
@@ -32,31 +21,27 @@ def create_app():
 
 
 def get_runtime_settings() -> tuple[str, int, bool]:
-    config_spec = importlib.util.spec_from_file_location(
+    config_module = load_module_from_file(
         "order_service_config_module",
         SERVICE_ROOT / "config.py",
     )
-    if config_spec is None or config_spec.loader is None:
-        raise RuntimeError("Cannot load order-service config module")
-
-    config_module = importlib.util.module_from_spec(config_spec)
-    config_spec.loader.exec_module(config_module)
     service_config = config_module.get_config()
-    return service_config.HOST, service_config.PORT, service_config.DEBUG
+    return runtime_settings_from_config(service_config)
 
 
 app = _load_fastapi_module().app
 
 
-if __name__ == "__main__":
-    import uvicorn
-
+def run() -> None:
     host, port, debug = get_runtime_settings()
-    uvicorn.run(
+    run_uvicorn_factory_app(
         "app:create_app",
         host=host,
         port=port,
         reload=debug,
-        factory=True,
         app_dir=str(SERVICE_ROOT),
     )
+
+
+if __name__ == "__main__":
+    run()

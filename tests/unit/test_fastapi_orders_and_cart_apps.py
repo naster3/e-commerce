@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 ROOT = Path(__file__).resolve().parents[2]
 SERVICE_ROOTS = (
     ROOT / "order-service",
-    ROOT / "shooping",
+    ROOT / "carrito",
     ROOT / "notification-service",
 )
 LEGACY_NAMES = [
@@ -108,7 +108,7 @@ def standalone_order_and_notification_modules():
 
     notification_module = _load_module_without_purge(
         "test_notification_fastapi_app_isolated",
-        ROOT / "notification-service" / "fastapi" / "app.py",
+        ROOT / "notification-service" / "http_api" / "app.py",
     )
     notification_module.app.router.lifespan_context = _noop_lifespan
 
@@ -130,7 +130,7 @@ def cart_fastapi_module():
     os.environ["JWT_SECRET"] = "test-secret"
     os.environ["JWT_SECRET_KEY"] = "test-secret"
     os.environ["SHOPPING_AUTO_CREATE_SCHEMA"] = "false"
-    return _load_module("test_cart_fastapi_app", ROOT / "shooping" / "fastapi" / "app.py")
+    return _load_module("test_cart_fastapi_app", ROOT / "carrito" / "fastapi" / "app.py")
 
 
 @pytest.fixture(scope="module")
@@ -160,7 +160,7 @@ def test_order_and_notification_modules_do_not_bootstrap_runtime_on_import(monke
     order_module = _load_module("test_order_fastapi_app_lazy_import", ROOT / "order-service" / "fastapi" / "app.py")
     notification_module = _load_module(
         "test_notification_fastapi_app_lazy_import",
-        ROOT / "notification-service" / "fastapi" / "app.py",
+        ROOT / "notification-service" / "http_api" / "app.py",
     )
 
     assert order_module._runtime_instance is None
@@ -221,6 +221,32 @@ def test_cart_fastapi_health_and_auth_shape(cart_fastapi_module):
     assert payload["message"] == "Autenticacion requerida"
 
 
+def test_cart_fastapi_module_does_not_build_app_on_import(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET", "test-secret")
+    monkeypatch.setenv("JWT_SECRET_KEY", "test-secret")
+    monkeypatch.setenv("SHOPPING_AUTO_CREATE_SCHEMA", "false")
+
+    module = _load_module("test_cart_fastapi_app_lazy_import", ROOT / "carrito" / "fastapi" / "app.py")
+
+    assert module.app._app is None
+
+
+def test_cart_fastapi_uses_configured_cors_origins(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET", "test-secret")
+    monkeypatch.setenv("JWT_SECRET_KEY", "test-secret")
+    monkeypatch.setenv("SHOPPING_AUTO_CREATE_SCHEMA", "false")
+    monkeypatch.setenv("CORS_ORIGINS", "https://shop.example.com, https://admin.example.com")
+
+    module = _load_module("test_cart_fastapi_app_configured_cors", ROOT / "carrito" / "fastapi" / "app.py")
+    app = module.create_app()
+    cors_middleware = next(middleware for middleware in app.user_middleware if middleware.cls.__name__ == "CORSMiddleware")
+
+    assert cors_middleware.kwargs["allow_origins"] == [
+        "https://shop.example.com",
+        "https://admin.example.com",
+    ]
+
+
 def test_notification_fastapi_root_and_unauthorized_shape(notification_fastapi_module):
     client = TestClient(notification_fastapi_module.app)
 
@@ -251,8 +277,6 @@ def test_standalone_fastapi_apps_do_not_collide_via_generic_aliases(standalone_o
             "order_service_container",
             "order_fastapi_routes",
             "notification_service_container",
-            "notification_fastapi_routes",
-            "notification_fastapi_helpers",
         )
         if _is_service_alias(origin := _module_origin(module_name))
     }

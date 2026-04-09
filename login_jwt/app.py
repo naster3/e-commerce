@@ -20,7 +20,7 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from shared.runtime import should_auto_create_schema
+from shared.runtime import run_uvicorn_factory_app, should_auto_create_schema
 
 from login_jwt.bootstrap.entrypoint import LazyApplication, get_runtime_settings
 from login_jwt.bootstrap.entrypoint import create_app as _bootstrap_create_app
@@ -53,13 +53,10 @@ app = LazyApplication(create_app)
 
 
 if __name__ == "__main__":
-    import uvicorn
-
     host, port, debug = get_runtime_settings()
-    uvicorn.run(
+    run_uvicorn_factory_app(
         "login_jwt.app:create_app",
         host=host,
         port=port,
         reload=debug,
-        factory=True,
     )

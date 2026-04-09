@@ -5,7 +5,7 @@ Define the standard process to rotate secrets and JWT signing keys in production
 
 ## Scope
 Applies to:
-- Monolith gateway and backend services: `login_jwt`, `sanity_services`, `shooping`, `order-service`, `notification-service`, `payment-service`
+- Monolith gateway and backend services: `login_jwt`, `sanity_services`, `carrito`, `order-service`, `notification-service`, `payment-service`
 - Shared auth layer: `shared/security/auth.py`
 - Shared secret resolver: `shared/security/secrets.py`
 

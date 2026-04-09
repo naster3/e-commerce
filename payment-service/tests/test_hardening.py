@@ -23,8 +23,9 @@ from app.fastapi.app import create_app
 from app.fastapi.routers import health as health_routes
 from app.fastapi.routers import payments as payments_routes
 from app.fastapi.routers import webhooks as webhooks_routes
-from app.services.external_services import ExternalServices
-from app.services.payment_service import PaymentService
+from app.application.services.external_services import ExternalServices
+from app.application.services import payment_service as payment_service_module
+from app.application.services.payment_service import PaymentService
 from app.utils import auth as auth_module
 
 
@@ -148,6 +149,147 @@ def test_create_idempotency_replays_cached_response(auth_client, monkeypatch):
     assert second.json()["id"] == "pay_123"
 
 
+def test_confirm_idempotency_replays_cached_validation_error(auth_client, monkeypatch):
+    store = {}
+
+    def fake_find(_db, *, idempotency_key, method, path):
+        return store.get((idempotency_key, method, path))
+
+    def fake_save(
+        _db,
+        *,
+        idempotency_key,
+        method,
+        path,
+        request_hash_value,
+        response_status,
+        response_body,
+    ):
+        store[(idempotency_key, method, path)] = SimpleNamespace(
+            request_hash=request_hash_value,
+            response_status=response_status,
+            response_body=response_body,
+        )
+
+    monkeypatch.setattr(payment_dependencies, "find_idempotency_record", fake_find)
+    monkeypatch.setattr(payment_dependencies, "save_idempotency_record", fake_save)
+
+    headers = _jwt_headers({"Idempotency-Key": "idem-confirm-validation"})
+    payload = {"payment_id": "not-a-uuid"}
+
+    first = auth_client.post("/api/payments/confirm", json=payload, headers=headers)
+    second = auth_client.post("/api/payments/confirm", json=payload, headers=headers)
+
+    assert first.status_code == 400
+    assert second.status_code == 400
+    assert first.json()["error"] == "VALIDATION_ERROR"
+    assert second.json()["error"] == "VALIDATION_ERROR"
+
+
+def test_confirm_idempotency_replays_cached_business_error(auth_client, monkeypatch):
+    store = {}
+
+    def fake_find(_db, *, idempotency_key, method, path):
+        return store.get((idempotency_key, method, path))
+
+    def fake_save(
+        _db,
+        *,
+        idempotency_key,
+        method,
+        path,
+        request_hash_value,
+        response_status,
+        response_body,
+    ):
+        store[(idempotency_key, method, path)] = SimpleNamespace(
+            request_hash=request_hash_value,
+            response_status=response_status,
+            response_body=response_body,
+        )
+
+    class FakePaymentService:
+        calls = 0
+
+        def __init__(self, _db):
+            return None
+
+        def confirm_payment(self, *_args, **_kwargs):
+            FakePaymentService.calls += 1
+            raise ValueError("Pago no encontrado")
+
+    monkeypatch.setattr(payment_dependencies, "find_idempotency_record", fake_find)
+    monkeypatch.setattr(payment_dependencies, "save_idempotency_record", fake_save)
+    monkeypatch.setattr(payments_routes, "PaymentService", FakePaymentService)
+
+    headers = _jwt_headers({"Idempotency-Key": "idem-confirm-business"})
+    payload = {"payment_id": "cd0d70a5-8fa6-414a-874b-92d4f3395a7c"}
+
+    first = auth_client.post("/api/payments/confirm", json=payload, headers=headers)
+    second = auth_client.post("/api/payments/confirm", json=payload, headers=headers)
+
+    assert first.status_code == 404
+    assert second.status_code == 404
+    assert FakePaymentService.calls == 1
+
+
+@pytest.mark.parametrize(
+    ("path", "payload"),
+    [
+        ("/api/payments/refund", {"payment_id": "cd0d70a5-8fa6-414a-874b-92d4f3395a7c", "amount": 5.0}),
+        ("/api/payments/cancel", {"payment_id": "cd0d70a5-8fa6-414a-874b-92d4f3395a7c", "reason": "duplicate"}),
+    ],
+)
+def test_mutations_replay_cached_response_with_idempotency(auth_client, monkeypatch, path, payload):
+    store = {}
+
+    def fake_find(_db, *, idempotency_key, method, path):
+        return store.get((idempotency_key, method, path))
+
+    def fake_save(
+        _db,
+        *,
+        idempotency_key,
+        method,
+        path,
+        request_hash_value,
+        response_status,
+        response_body,
+    ):
+        store[(idempotency_key, method, path)] = SimpleNamespace(
+            request_hash=request_hash_value,
+            response_status=response_status,
+            response_body=response_body,
+        )
+
+    class FakePaymentService:
+        calls = 0
+
+        def __init__(self, _db):
+            return None
+
+        def refund_payment(self, *_args, **_kwargs):
+            FakePaymentService.calls += 1
+            return SimpleNamespace(to_dict=lambda: {"id": "pay_123", "status": "REFUNDED"})
+
+        def cancel_payment(self, *_args, **_kwargs):
+            FakePaymentService.calls += 1
+            return SimpleNamespace(to_dict=lambda: {"id": "pay_123", "status": "CANCELLED"})
+
+    monkeypatch.setattr(payment_dependencies, "find_idempotency_record", fake_find)
+    monkeypatch.setattr(payment_dependencies, "save_idempotency_record", fake_save)
+    monkeypatch.setattr(payments_routes, "PaymentService", FakePaymentService)
+
+    headers = _jwt_headers({"Idempotency-Key": "idem-mutation"})
+
+    first = auth_client.post(path, json=payload, headers=headers)
+    second = auth_client.post(path, json=payload, headers=headers)
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert FakePaymentService.calls == 1
+
+
 def test_user_payments_rejects_invalid_limit(auth_client):
     response = auth_client.get(
         "/api/payments/user/user_1?limit=abc",
@@ -260,6 +402,49 @@ def test_notification_webhook_contract(monkeypatch):
     assert captured["json"]["event_name"] == "payment.approved"
 
 
+def test_payment_service_rolls_back_when_confirm_commit_fails(monkeypatch):
+    class RollbackTrackingDB(DummyDB):
+        def __init__(self):
+            self.rolled_back = False
+
+        def commit(self):
+            raise RuntimeError("commit failed")
+
+        def rollback(self):
+            self.rolled_back = True
+
+    payment = SimpleNamespace(
+        id="pay-1",
+        status="PENDING",
+        gateway=SimpleNamespace(value="STRIPE"),
+        gateway_payment_id="gw-1",
+        trace_id="TRACE-1",
+        error_code=None,
+        error_message=None,
+        processed_at=None,
+    )
+    gateway = SimpleNamespace(
+        confirm_payment=lambda *_args, **_kwargs: SimpleNamespace(
+            success=True,
+            status="APPROVED",
+            to_dict=lambda: {"status": "APPROVED"},
+        )
+    )
+
+    monkeypatch.setattr(payment_service_module, "get_payment_or_raise", lambda _db, _payment_id: payment)
+    monkeypatch.setattr(payment_service_module.GatewayFactory, "get_gateway", lambda _name: gateway)
+    monkeypatch.setattr(payment_service_module, "create_payment_event", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(payment_service_module, "notify_payment_approved", lambda *_args, **_kwargs: None)
+
+    db = RollbackTrackingDB()
+    service = PaymentService(db=cast(Session, db))
+
+    with pytest.raises(RuntimeError, match="commit failed"):
+        service.confirm_payment("pay-1")
+
+    assert db.rolled_back is True
+
+
 def test_external_services_retries_on_transient_timeout(monkeypatch):
     monkeypatch.setattr(settings, "USER_VALIDATION_ENABLED", True)
     monkeypatch.setattr(settings, "USER_VALIDATE_PATH", "/api/v1/users/{user_id}")
@@ -290,6 +475,12 @@ def test_external_services_retries_on_transient_timeout(monkeypatch):
     service = ExternalServices()
     assert service.validate_user("user-1", "TRACE-1") is True
     assert calls["count"] == 2
+
+
+def test_external_services_reuse_shared_session():
+    first = ExternalServices()
+    second = ExternalServices()
+    assert first.session is second.session
 
 
 def test_webhook_duplicate_short_circuits(monkeypatch):

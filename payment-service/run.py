@@ -2,44 +2,43 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
-import uvicorn
+from shared.runtime import print_startup_banner, run_uvicorn_factory_app
 
 SERVICE_ROOT = Path(__file__).resolve().parent
 if str(SERVICE_ROOT) not in sys.path:
     sys.path.insert(0, str(SERVICE_ROOT))
 
-from fastapi_app import settings
+from entrypoint import settings
 
 
 def run() -> None:
-    uvicorn.run(
-        "fastapi_app:create_app",
+    run_uvicorn_factory_app(
+        "entrypoint:create_app",
         host=getattr(settings, "HOST", "127.0.0.1"),
         port=settings.PORT,
         reload=settings.DEBUG,
-        factory=True,
         app_dir=str(SERVICE_ROOT),
     )
 
 
 if __name__ == "__main__":
-    print(
-        f"""
-Payment Service
-Version: {settings.APP_VERSION}
-Environment: {settings.ENVIRONMENT}
-Port: {settings.PORT}
-Debug: {settings.DEBUG}
-
-Gateways available:
-- Stripe: {"yes" if settings.stripe else "no"}
-- Azul: {"yes" if settings.azul else "no"}
-
-Health: http://localhost:{settings.PORT}/health
-Metrics: http://localhost:{settings.PORT}/metrics
-"""
+    print_startup_banner(
+        "Payment Service",
+        [
+            ("Version", settings.APP_VERSION),
+            ("Environment", settings.ENVIRONMENT),
+            ("Port", settings.PORT),
+            ("Debug", settings.DEBUG),
+            "",
+            "Gateways available:",
+            f"- Stripe: {'yes' if settings.stripe else 'no'}",
+            f"- Azul: {'yes' if settings.azul else 'no'}",
+            "",
+            f"Health: http://localhost:{settings.PORT}/health",
+            f"Metrics: http://localhost:{settings.PORT}/metrics",
+        ],
     )
     run()
