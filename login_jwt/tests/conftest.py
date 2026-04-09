@@ -13,7 +13,7 @@ ROOT_DIR = SERVICE_ROOT.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from login_jwt.app import create_app
+from login_jwt import create_app
 
 
 @pytest.fixture()

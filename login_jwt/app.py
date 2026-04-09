@@ -1,37 +1,25 @@
-"""Compatibility proxy for the auth service entrypoint.
+"""Compatibility entrypoint for ``login_jwt``.
 
-The canonical implementation now lives in ``login_jwt.entrypoints.app``.
-This module remains explicit, instead of a plain star-import wrapper, because
-repository-level contract tests inspect the runtime entrypoint and expect to see
-the schema guard helper at this path.
+The real bootstrap logic lives in ``login_jwt.bootstrap.entrypoint``. This
+module stays in place because external callers, tests and the monolith gateway
+still import ``login_jwt.app`` directly.
 """
 
 from __future__ import annotations
 
-from login_jwt.entrypoints.app import (
-    LazyApplication,
-    create_app as _create_app,
-    get_runtime_settings,
-)
-from shared.runtime import should_auto_create_schema
-
-
-def _schema_guard_reference(config_name: str | None = None) -> bool:
-    """Keep the migration-policy contract visible at the historic import path."""
-
-    return should_auto_create_schema(
-        config_name or "production",
-        service_flag="AUTH_AUTO_CREATE_SCHEMA",
-    )
-
-
-def create_app(config_name: str | None = None, *, router_prefix: str = "/auth"):
-    """Delegate to the moved entrypoint while preserving the public API."""
-
-    _schema_guard_reference(config_name)
-    return _create_app(config_name, router_prefix=router_prefix)
-
-
-app = LazyApplication(create_app)
+from login_jwt.bootstrap.entrypoint import LazyApplication, app, create_app, get_runtime_settings
 
 __all__ = ["LazyApplication", "app", "create_app", "get_runtime_settings"]
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    host, port, debug = get_runtime_settings()
+    uvicorn.run(
+        "login_jwt.app:create_app",
+        host=host,
+        port=port,
+        reload=debug,
+        factory=True,
+    )

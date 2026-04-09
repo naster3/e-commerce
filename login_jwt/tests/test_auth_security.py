@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from login_jwt.fastapi.models import RefreshToken, RevokedToken, User
+from login_jwt.persistence.models import RefreshToken, RevokedToken, User
 
 
 def _json(response) -> dict:
