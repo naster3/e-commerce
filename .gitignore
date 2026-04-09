@@ -49,6 +49,7 @@ pytest-cache-files-*/
 
 # local env files
 .env*.local
+/AGENT.MD
 
 # sanity
 /sanity/node_modules
