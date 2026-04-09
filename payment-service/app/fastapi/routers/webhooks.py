@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 from datetime import UTC, datetime
+from json import JSONDecodeError
 from typing import Any
 
 from fastapi import APIRouter, Request
@@ -22,6 +24,16 @@ router = APIRouter(prefix="/webhooks", tags=["payment-webhooks"])
 
 def _hash_payload(payload: bytes) -> str:
     return hashlib.sha256(payload).hexdigest()
+
+
+def _parse_event_data(payload: bytes) -> tuple[dict[str, Any], JSONResponse | None]:
+    try:
+        parsed_payload = json.loads(payload)
+    except (JSONDecodeError, UnicodeDecodeError):
+        return {}, JSONResponse(status_code=400, content={"error": "Invalid JSON payload"})
+    if not isinstance(parsed_payload, dict):
+        return {}, None
+    return parsed_payload, None
 
 
 def _normalize_event_id(value: Any) -> str | None:
@@ -183,9 +195,9 @@ async def stripe_webhook(request: Request):
         if not gateway.verify_webhook_signature(payload, signature):
             return JSONResponse(status_code=400, content={"error": "Invalid signature"})
 
-        event_data = await request.json()
-        if not isinstance(event_data, dict):
-            event_data = {}
+        event_data, parse_error = _parse_event_data(payload)
+        if parse_error is not None:
+            return parse_error
         event_id = _extract_stripe_event_id(event_data)
         if event_id:
             is_duplicate, conflict = _find_duplicate(db, provider="stripe", event_id=event_id, request_path=request.url.path, payload_hash=payload_hash)
@@ -229,9 +241,9 @@ async def azul_webhook(request: Request):
         if not gateway.verify_webhook_signature(payload, signature):
             return JSONResponse(status_code=400, content={"error": "Invalid signature"})
 
-        event_data = await request.json()
-        if not isinstance(event_data, dict):
-            event_data = {}
+        event_data, parse_error = _parse_event_data(payload)
+        if parse_error is not None:
+            return parse_error
         event_id = _extract_azul_event_id(event_data)
         if event_id:
             is_duplicate, conflict = _find_duplicate(db, provider="azul", event_id=event_id, request_path=request.url.path, payload_hash=payload_hash)

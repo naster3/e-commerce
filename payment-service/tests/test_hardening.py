@@ -315,6 +315,50 @@ def test_webhook_duplicate_short_circuits(monkeypatch):
     assert response.json()["status"] == "duplicate"
 
 
+def test_stripe_webhook_rejects_malformed_json(monkeypatch):
+    app = FastAPI()
+    app.include_router(webhooks_routes.router)
+
+    def fake_db():
+        yield DummyDB()
+
+    gateway = SimpleNamespace(verify_webhook_signature=lambda *_args, **_kwargs: True)
+    monkeypatch.setattr(webhooks_routes, "get_db", fake_db)
+    monkeypatch.setattr(webhooks_routes.GatewayFactory, "get_gateway", lambda _name: gateway)
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/webhooks/stripe",
+            data=b"{invalid-json",
+            headers={"Stripe-Signature": "sig", "Content-Type": "application/json"},
+        )
+
+    assert response.status_code == 400
+    assert response.json()["error"] == "Invalid JSON payload"
+
+
+def test_azul_webhook_rejects_malformed_json(monkeypatch):
+    app = FastAPI()
+    app.include_router(webhooks_routes.router)
+
+    def fake_db():
+        yield DummyDB()
+
+    gateway = SimpleNamespace(verify_webhook_signature=lambda *_args, **_kwargs: True)
+    monkeypatch.setattr(webhooks_routes, "get_db", fake_db)
+    monkeypatch.setattr(webhooks_routes.GatewayFactory, "get_gateway", lambda _name: gateway)
+
+    with TestClient(app) as client:
+        response = client.post(
+            "/webhooks/azul",
+            data=b"{invalid-json",
+            headers={"X-Azul-Signature": "sig", "Content-Type": "application/json"},
+        )
+
+    assert response.status_code == 400
+    assert response.json()["error"] == "Invalid JSON payload"
+
+
 def test_payment_service_sanitizes_sensitive_event_fields():
     service = PaymentService(db=cast(Session, DummyDB()))
     result = service._sanitize_for_event(
