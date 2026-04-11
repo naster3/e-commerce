@@ -41,6 +41,7 @@ coverage.xml
 htmlcov/
 **/htmlcov/
 **/newman-reports/
+**/postman/
 pytest-cache-files-*/
 **/pytest-cache-files-*/
 
