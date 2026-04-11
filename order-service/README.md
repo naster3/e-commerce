@@ -14,7 +14,6 @@ Servicio de ordenes del monorepo e-commerce. Expone una API FastAPI para crear, 
 ```text
 order-service/
 ├── app.py
-├── fastapi_app.py
 ├── fastapi/
 ├── application/
 ├── domain/
@@ -92,5 +91,4 @@ docker run --rm -p 5002:5002 order-service
 ## Notas
 
 - `app.py` es el entrypoint principal del servicio.
-- `fastapi_app.py` se mantiene como alias de compatibilidad.
 - El gateway del proyecto monta este servicio en `/orders`.

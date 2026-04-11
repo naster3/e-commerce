@@ -13,18 +13,15 @@ from __future__ import annotations
 
 import os
 import secrets
-import sys
 import tempfile
 from datetime import timedelta
 from pathlib import Path
 
-ROOT_DIR = Path(__file__).resolve().parents[2]
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
-
 from shared.security.secrets import get_secret, get_secret_strict
 
 SERVICE_ROOT = Path(__file__).resolve().parents[1]
+# SQLite se mantiene como fallback local para desarrollo rapido y pruebas
+# manuales del servicio fuera de Docker o Postgres.
 SQLITE_DEV = "sqlite:///" + str(SERVICE_ROOT / "todo_dev.db")
 SQLITE_PROD = "sqlite:///" + str(SERVICE_ROOT / "todo_prod.db")
 POSTGRES_PROD = "postgresql+psycopg://postgres:postgres@localhost:5432/login_jwt"
@@ -54,12 +51,19 @@ SQLITE_TEST = "sqlite:///" + str(_test_runtime_dir() / "todo_test.db")
 
 
 def _app_env(default: str = "development") -> str:
-    """Resuelve el entorno efectivo de la aplicacion."""
+    """Resolver el entorno efectivo de la aplicacion.
+
+    Priorizamos ``APP_ENV`` porque es la variable mas especifica del servicio,
+    pero seguimos aceptando ``ENVIRONMENT`` para convivir con el resto del repo
+    y con tooling externo ya existente.
+    """
 
     return os.getenv("APP_ENV") or os.getenv("ENVIRONMENT") or default
 
 
 def _cors_origins(default: tuple[str, ...] = ()) -> list[str]:
+    """Normalizar ``CORS_ORIGINS`` a una lista limpia de origenes."""
+
     raw_value = os.getenv("CORS_ORIGINS", "")
     if not raw_value.strip():
         return list(default)
@@ -67,7 +71,12 @@ def _cors_origins(default: tuple[str, ...] = ()) -> list[str]:
 
 
 class Config:
-    """Configuracion base compartida por todos los entornos."""
+    """Configuracion base compartida por todos los entornos.
+
+    Esta clase define valores y contratos comunes. Cada entorno concreto solo
+    sobreescribe lo que cambia de verdad: base de datos, expiracion de tokens,
+    costo de bcrypt, CORS y validaciones estrictas.
+    """
 
     ENV_NAME = "production"
 
@@ -93,6 +102,8 @@ class Config:
 
     @staticmethod
     def validate_config() -> None:
+        """Validar que produccion no arranque con secretos ausentes o debiles."""
+
         errors: list[str] = []
 
         if not Config.SECRET_KEY:
@@ -109,7 +120,12 @@ class Config:
 
 
 class DevelopmentConfig(Config):
-    """Configuracion local con bcrypt barato y CORS de desarrollo."""
+    """Configuracion local con bcrypt barato y CORS de desarrollo.
+
+    Aqui priorizamos velocidad de arranque y facilidad de uso local: secretos
+    de desarrollo, SQLite por defecto y costo bajo de hash para no ralentizar
+    pruebas manuales.
+    """
 
     ENV_NAME = "development"
     DEBUG = True
@@ -139,7 +155,11 @@ class DevelopmentConfig(Config):
 
 
 class TestingConfig(Config):
-    """Configuracion deterministica usada por pruebas unitarias e integracion."""
+    """Configuracion deterministica usada por pruebas unitarias e integracion.
+
+    Los secretos y expiraciones se fijan a valores estables para que la suite
+    sea reproducible y no dependa de variables externas del entorno.
+    """
 
     ENV_NAME = "testing"
     TESTING = True
@@ -160,7 +180,11 @@ class TestingConfig(Config):
 
 
 class ProductionConfig(Config):
-    """Configuracion de produccion con validaciones y defaults mas estrictos."""
+    """Configuracion de produccion con validaciones y defaults mas estrictos.
+
+    Produccion usa costos de hash mas altos, expiraciones reales y obliga a
+    pasar por ``validate_config()`` para no arrancar con secretos inseguros.
+    """
 
     ENV_NAME = "production"
     DEBUG = False
@@ -185,7 +209,12 @@ ENV_CONFIG_DICT = {
 
 
 def get_config(config_name: str | None = None):
-    """Devuelve la clase de configuracion que debe gobernar el runtime actual."""
+    """Devolver la clase de configuracion que debe gobernar el runtime actual.
+
+    Retornamos la clase, no una instancia, para mantener el estilo historico
+    del servicio y permitir que otras capas lean atributos de configuracion de
+    forma simple.
+    """
 
     resolved_name = config_name or _app_env("production")
     config_class = ENV_CONFIG_DICT.get(resolved_name, ProductionConfig)

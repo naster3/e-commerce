@@ -1,14 +1,9 @@
 ﻿"""Centralized payment-service settings."""
 
 import os
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
-
-ROOT_DIR = Path(__file__).resolve().parents[3]
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
 
 from shared.security.secrets import get_secret, get_secret_strict
 

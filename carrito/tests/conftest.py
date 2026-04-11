@@ -17,17 +17,6 @@ os.environ["REDIS_ENABLED"] = "false"
 os.environ["SQL_ECHO"] = "false"
 os.environ["JWT_SECRET_KEY"] = "test-jwt-secret-key-with-min-32-bytes"
 
-
-def _prioritize_path(path: Path) -> None:
-    path_str = str(path)
-    if path_str in sys.path:
-        sys.path.remove(path_str)
-    sys.path.insert(0, path_str)
-
-
-_prioritize_path(ROOT_DIR)
-_prioritize_path(SERVICE_ROOT)
-
 for name in list(sys.modules.keys()):
     if not any(name == alias or name.startswith(f"{alias}.") for alias in ("domain", "infrastructure", "application", "schemas", "api", "config")):
         continue

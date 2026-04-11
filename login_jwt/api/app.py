@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import sys
-from pathlib import Path
 from datetime import timedelta
 from typing import Callable, Protocol
 
@@ -11,10 +9,6 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-
-ROOT_DIR = Path(__file__).resolve().parents[2]
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
 
 from shared.http.asgi import register_trace_middleware
 from shared.runtime import should_auto_create_schema
@@ -52,12 +46,25 @@ def create_app(
     router_prefix: str = "/auth",
     settings_resolver: Callable[[str | None], AuthSettings] | None = None,
 ) -> FastAPI:
-    """Construye la aplicacion FastAPI usando la configuracion resuelta."""
+    """Construir la aplicacion FastAPI usando la configuracion resuelta.
+
+    El factory concentra el wiring principal del servicio:
+    - resuelve settings por entorno,
+    - crea el acceso a base de datos,
+    - crea el token manager,
+    - registra middlewares y handlers globales,
+    - y monta el router de autenticacion.
+
+    ``settings_resolver`` existe sobre todo para tests y escenarios donde se
+    necesita inyectar una configuracion distinta sin tocar el entorno global.
+    """
 
     if settings_resolver is None:
         settings_resolver = get_settings
     settings = settings_resolver(config_name)
     resolved_env = getattr(settings, "ENV_NAME", config_name or "production")
+    # El manager de BD y el token manager viven una sola vez por app y luego se
+    # reutilizan via ``app.state`` en cada request.
     db_manager = DatabaseManager(
         settings.SQLALCHEMY_DATABASE_URI,
         echo=getattr(settings, "SQLALCHEMY_ECHO", False),
@@ -83,12 +90,16 @@ def create_app(
 
     @app.exception_handler(HTTPException)
     async def http_exception_handler(_request: Request, exc: HTTPException):
+        # Si ya tenemos un detalle estructurado, lo preservamos para no perder
+        # el contrato de error construido por la capa de aplicacion/seguridad.
         if isinstance(exc.detail, dict):
             return JSONResponse(status_code=exc.status_code, content=exc.detail)
         return JSONResponse(status_code=exc.status_code, content={"message": str(exc.detail)})
 
     @app.exception_handler(RequestValidationError)
     async def request_validation_exception_handler(_request: Request, exc: RequestValidationError):
+        # Convertimos el shape de FastAPI/Pydantic al formato simple y estable
+        # que ya consumen frontend y tests del servicio.
         errors: dict[str, list[str]] = {}
         for error in exc.errors():
             location = error.get("loc", ())
@@ -99,6 +110,8 @@ def create_app(
             content={"message": "Validation error", "errors": errors},
         )
 
+    # En desarrollo y testing podemos crear schema automaticamente. En
+    # produccion esto se controla por flag para no mezclar runtime con migracion.
     if should_auto_create_schema(resolved_env, service_flag="AUTH_AUTO_CREATE_SCHEMA"):
         db_manager.create_all()
 

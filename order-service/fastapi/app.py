@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+import importlib.util
 import sys
 import threading
 from dataclasses import dataclass
 from pathlib import Path
+from types import ModuleType
 from typing import Any, Callable, Protocol
 
 from fastapi import APIRouter, FastAPI, Request
@@ -18,8 +20,27 @@ FASTAPI_ROOT = Path(__file__).resolve().parent
 SERVICE_ROOT = FASTAPI_ROOT.parent
 ROOT_DIR = SERVICE_ROOT.parent
 
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
+
+def _ensure_shared_package() -> None:
+    existing = sys.modules.get("shared")
+    if isinstance(existing, ModuleType):
+        return
+
+    shared_init = ROOT_DIR / "shared" / "__init__.py"
+    spec = importlib.util.spec_from_file_location(
+        "shared",
+        str(shared_init),
+        submodule_search_locations=[str(shared_init.parent)],
+    )
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Cannot load shared package from {shared_init}")
+
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["shared"] = module
+    spec.loader.exec_module(module)
+
+
+_ensure_shared_package()
 
 from shared.http import LazyApplication
 from shared.http.asgi import register_trace_middleware

@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from fastapi.responses import JSONResponse, PlainTextResponse
 from sqlalchemy import text
 
@@ -39,13 +40,15 @@ def create_notification_router(
             with db.get_session() as session:
                 session.execute(text("SELECT 1"))
             checks["database"] = True
-        except Exception as exc:
-            checks["database_error"] = str(exc)
+        except Exception:
+            route_logger = get_logger()
+            route_logger.warning("Database health check failed", exc_info=True)
 
         try:
             checks["redis"] = redis_client.ping()
-        except Exception as exc:
-            checks["redis_error"] = str(exc)
+        except Exception:
+            route_logger = get_logger()
+            route_logger.warning("Redis health check failed", exc_info=True)
 
         redis_ok = checks["redis"] or not redis_required_for_health
         status_code = 200 if checks["database"] and redis_ok else 503
@@ -56,7 +59,11 @@ def create_notification_router(
 
     @router.get("/metrics")
     async def metrics():
-        return PlainTextResponse("Metrics are exposed via Prometheus exporter", status_code=200)
+        return PlainTextResponse(
+            generate_latest().decode("utf-8"),
+            status_code=200,
+            media_type=CONTENT_TYPE_LATEST,
+        )
 
     @router.get("/notifications")
     async def list_notifications(request: Request, _user=Depends(require_auth)):

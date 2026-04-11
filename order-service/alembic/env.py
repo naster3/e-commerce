@@ -1,12 +1,12 @@
 """Alembic environment configuration for order-service."""
 
-import importlib.util
 import os
 from logging.config import fileConfig
 from pathlib import Path
 
 from alembic import context
 from sqlalchemy import engine_from_config, pool
+from shared.runtime import isolated_service_imports, load_module_from_file
 
 SERVICE_ROOT = Path(__file__).resolve().parents[1]
 ROOT_DIR = SERVICE_ROOT.parent
@@ -15,35 +15,20 @@ SERVICE_IMPORT_ROOTS = (
     ROOT_DIR / "carrito",
     ROOT_DIR / "notification-service",
 )
-
-
-def _load_module_from_file(module_name: str, file_path: Path):
-    spec = importlib.util.spec_from_file_location(module_name, str(file_path))
-    if spec is None or spec.loader is None:
-        raise RuntimeError(f"Cannot load module spec for {file_path}")
-
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
 def _load_order_migration_bindings() -> tuple[str, object]:
-    imports_module = _load_module_from_file(
-        "order_service_alembic_imports_module",
-        ROOT_DIR / "shared" / "runtime" / "imports.py",
-    )
-
-    with imports_module.isolated_service_imports(
+    with isolated_service_imports(
         service_roots=SERVICE_IMPORT_ROOTS,
         extra_sys_paths=(ROOT_DIR, SERVICE_ROOT),
     ):
-        infrastructure_db = _load_module_from_file(
+        infrastructure_db = load_module_from_file(
             "order_service_alembic_infrastructure_db_module",
             SERVICE_ROOT / "infrastructure" / "db.py",
+            reuse_existing=False,
         )
-        infrastructure_models = _load_module_from_file(
+        infrastructure_models = load_module_from_file(
             "order_service_alembic_infrastructure_models_module",
             SERVICE_ROOT / "infrastructure" / "models.py",
+            reuse_existing=False,
         )
         return infrastructure_db.DATABASE_URL, infrastructure_models.Base
 

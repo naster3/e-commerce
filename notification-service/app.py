@@ -13,30 +13,17 @@ from __future__ import annotations
 
 import importlib
 import sys
-from contextlib import contextmanager
 from pathlib import Path
 
-from shared.runtime import load_module_from_file, run_uvicorn_factory_app, runtime_settings_from_config
+from shared.runtime import (
+    isolated_service_imports,
+    load_module_from_file,
+    run_uvicorn_factory_app,
+    runtime_settings_from_config,
+)
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 SERVICE_ROOT = Path(__file__).resolve().parent
-
-
-@contextmanager
-def _service_import_scope():
-    """Expone temporalmente el repo y la carpeta del servicio durante imports."""
-
-    added_paths: list[str] = []
-    for candidate in (str(ROOT_DIR), str(SERVICE_ROOT)):
-        if candidate not in sys.path:
-            sys.path.insert(0, candidate)
-            added_paths.append(candidate)
-    try:
-        yield
-    finally:
-        for candidate in reversed(added_paths):
-            if candidate in sys.path:
-                sys.path.remove(candidate)
 
 
 def _load_http_api_module():
@@ -45,7 +32,10 @@ def _load_http_api_module():
     module_name = "http_api.app"
     sys.modules.pop(module_name, None)
     sys.modules.pop("http_api", None)
-    with _service_import_scope():
+    with isolated_service_imports(
+        service_roots=(SERVICE_ROOT,),
+        extra_sys_paths=(ROOT_DIR, SERVICE_ROOT),
+    ):
         return importlib.import_module(module_name)
 
 
@@ -61,7 +51,10 @@ def _schema_guard_reference() -> bool:
 
 def _load_config_module():
     module_name = "notification_service_config_module"
-    with _service_import_scope():
+    with isolated_service_imports(
+        service_roots=(SERVICE_ROOT,),
+        extra_sys_paths=(ROOT_DIR, SERVICE_ROOT),
+    ):
         return load_module_from_file(module_name, SERVICE_ROOT / "config" / "settings.py")
 
 

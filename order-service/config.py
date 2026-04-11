@@ -1,14 +1,36 @@
 """Application configuration for order-service."""
 
+import importlib.util
 import os
 import sys
 from pathlib import Path
+from types import ModuleType
 
 from dotenv import load_dotenv
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
+
+
+def _ensure_shared_package() -> None:
+    existing = sys.modules.get("shared")
+    if isinstance(existing, ModuleType):
+        return
+
+    shared_init = ROOT_DIR / "shared" / "__init__.py"
+    spec = importlib.util.spec_from_file_location(
+        "shared",
+        str(shared_init),
+        submodule_search_locations=[str(shared_init.parent)],
+    )
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Cannot load shared package from {shared_init}")
+
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["shared"] = module
+    spec.loader.exec_module(module)
+
+
+_ensure_shared_package()
 
 from shared.security.secrets import get_secret, get_secret_strict
 

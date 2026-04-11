@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
-from shared.runtime import print_startup_banner, run_uvicorn_factory_app
+from shared.runtime import (
+    load_module_from_file,
+    print_startup_banner,
+    run_uvicorn_factory_app,
+)
 
 SERVICE_ROOT = Path(__file__).resolve().parent
-if str(SERVICE_ROOT) not in sys.path:
-    sys.path.insert(0, str(SERVICE_ROOT))
-
-from entrypoint import settings
+ENTRYPOINT_MODULE = load_module_from_file(
+    "payment_service_runtime_entrypoint",
+    SERVICE_ROOT / "entrypoint.py",
+)
+settings = ENTRYPOINT_MODULE.settings
 
 
 def run() -> None:

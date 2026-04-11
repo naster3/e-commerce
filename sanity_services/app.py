@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 from shared.http import LazyApplication
@@ -10,17 +9,6 @@ from shared.runtime import load_module_from_file, print_startup_banner, run_uvic
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 SERVICE_ROOT = Path(__file__).resolve().parent
-
-def _prioritize_path(path: Path) -> None:
-    path_str = str(path)
-    if path_str in sys.path:
-        sys.path.remove(path_str)
-    sys.path.insert(0, path_str)
-
-
-_prioritize_path(ROOT_DIR)
-_prioritize_path(SERVICE_ROOT)
-
 
 def _load_fastapi_module():
     module_name = "sanity_catalog_fastapi_app_module"

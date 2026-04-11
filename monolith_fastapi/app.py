@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-import sys
 import threading
 from typing import Any
 
@@ -27,9 +26,6 @@ _probe_service_health = probe_service_health
 
 
 def create_application() -> FastAPI:
-    if str(ROOT) not in sys.path:
-        sys.path.insert(0, str(ROOT))
-
     from shared.security.secrets import validate_secret_provider_connectivity
 
     validate_secret_provider_connectivity()

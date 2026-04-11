@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from fastapi import Request
@@ -21,11 +22,14 @@ async def parse_json_object(
 ) -> dict[str, Any]:
     """Parsea un cuerpo JSON y garantiza que el resultado sea un objeto."""
 
-    if not required and not request.headers.get("content-length"):
+    body = await request.body()
+    if not body:
+        if required:
+            raise JsonBodyError(missing_message)
         return {}
 
     try:
-        payload = await request.json()
+        payload = json.loads(body)
     except Exception as exc:
         raise JsonBodyError(invalid_message) from exc
 

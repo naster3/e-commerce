@@ -7,7 +7,6 @@ import json
 import os
 import re
 import sys
-from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,6 +14,7 @@ from typing import Any, Callable, Dict, Set, Tuple
 
 from fastapi import FastAPI
 from fastapi.routing import APIRoute
+from shared.runtime import isolated_service_imports, load_module_from_file
 
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
@@ -96,20 +96,6 @@ SERVICE_APPS: Dict[str, ServiceAppSource] = {
         build_app=lambda module: module.create_app(),
     ),
 }
-
-
-@contextmanager
-def _temporary_sys_path(*paths: Path):
-    original_sys_path = list(sys.path)
-    try:
-        for path in reversed(paths):
-            path_str = str(path)
-            if path_str in sys.path:
-                sys.path.remove(path_str)
-            sys.path.insert(0, path_str)
-        yield
-    finally:
-        sys.path[:] = original_sys_path
 
 
 FRONTEND_CONTRACT: Set[Tuple[str, str]] = {
@@ -211,18 +197,14 @@ def _load_module_from_file(
     extra_sys_paths: tuple[Path, ...] = (),
     purge_service_root: Path | None = None,
 ):
-    with _temporary_sys_path(*extra_sys_paths):
+    service_roots = (purge_service_root,) if purge_service_root is not None else ()
+    with isolated_service_imports(
+        service_roots=service_roots,
+        extra_sys_paths=extra_sys_paths,
+    ):
         if purge_service_root is not None:
             _purge_service_modules(purge_service_root)
-        sys.modules.pop(module_name, None)
-        spec = importlib.util.spec_from_file_location(module_name, str(file_path))
-        if spec is None or spec.loader is None:
-            raise AssertionError(f"Cannot load module file: {file_path}")
-
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[module_name] = module
-        spec.loader.exec_module(module)
-        return module
+        return load_module_from_file(module_name, file_path, reuse_existing=False)
 
 
 def _extract_route_ops_from_router(router, mount_prefix: str) -> Set[Tuple[str, str]]:

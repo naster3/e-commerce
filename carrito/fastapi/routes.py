@@ -4,8 +4,12 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from .cart_read_routes import register_read_routes
-from .cart_write_routes import register_write_routes
+try:
+    from .cart_read_routes import register_read_routes
+    from .cart_write_routes import register_write_routes
+except ImportError:
+    from carrito.fastapi.cart_read_routes import register_read_routes
+    from carrito.fastapi.cart_write_routes import register_write_routes
 
 
 def create_cart_router(

@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-import importlib.util
 import sys
 from pathlib import Path
 
-from shared.runtime import isolated_service_imports
+from shared.runtime import isolated_service_imports, load_module_from_file
 
 
 GENERIC_ALIASES = (
@@ -50,14 +49,8 @@ def _is_within(path: Path | None, root: Path) -> bool:
 
 
 def _load_module(module_name: str, file_path: Path):
-    spec = importlib.util.spec_from_file_location(module_name, str(file_path))
-    if spec is None or spec.loader is None:
-        raise RuntimeError(f"Cannot load module from {file_path}")
-
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[module_name] = module
-    spec.loader.exec_module(module)
-    return module
+    sys.modules.pop(module_name, None)
+    return load_module_from_file(module_name, file_path, reuse_existing=False)
 
 
 def _write_fake_service(service_root: Path, *, service_name: str) -> Path:
@@ -113,14 +106,9 @@ def test_monolith_service_loader_ignores_preloaded_conflicting_aliases(tmp_path)
     order_entrypoint = _write_fake_service(order_root, service_name="orders")
     _write_fake_service(notification_root, service_name="notifications")
 
-    original_sys_path = list(sys.path)
-    try:
-        sys.path.insert(0, str(notification_root))
-        preloaded_config = _load_module("test_notification_config", notification_root / "config.py")
-        sys.modules["config"] = preloaded_config
-        assert _is_within(_module_origin("config"), notification_root)
-    finally:
-        sys.path[:] = original_sys_path
+    preloaded_config = _load_module("test_notification_config", notification_root / "config.py")
+    sys.modules["config"] = preloaded_config
+    assert _is_within(_module_origin("config"), notification_root)
 
     with isolated_service_imports(service_roots=service_roots, extra_sys_paths=(order_root,)):
         module = _load_module("test_isolated_orders_conflict", order_entrypoint)

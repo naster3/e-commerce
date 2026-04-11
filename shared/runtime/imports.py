@@ -56,18 +56,30 @@ def load_module_from_file(
 ) -> ModuleType:
     """Carga un modulo Python desde un path absoluto de archivo."""
 
+    resolved_file_path = file_path.resolve()
     existing = sys.modules.get(module_name)
     if reuse_existing and isinstance(existing, ModuleType):
-        return existing
+        existing_origin = _module_origin(existing)
+        if existing_origin == resolved_file_path:
+            return existing
 
-    spec = __import__("importlib.util").util.spec_from_file_location(module_name, str(file_path))
+    if existing is not None:
+        sys.modules.pop(module_name, None)
+
+    spec = __import__("importlib.util").util.spec_from_file_location(module_name, str(resolved_file_path))
     if spec is None or spec.loader is None:
         raise RuntimeError(f"Cannot load module from {file_path}")
 
     module = __import__("importlib.util").util.module_from_spec(spec)
-    sys.modules[module_name] = module
-    spec.loader.exec_module(module)
-    return module
+    try:
+        sys.modules[module_name] = module
+        spec.loader.exec_module(module)
+        return module
+    except Exception:
+        sys.modules.pop(module_name, None)
+        if existing is not None:
+            sys.modules[module_name] = existing
+        raise
 
 
 @contextmanager

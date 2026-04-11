@@ -2,13 +2,9 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
-ROOT_DIR = Path(__file__).resolve().parents[2]
-SERVICE_ROOT = ROOT_DIR / "payment-service"
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
+SERVICE_ROOT = Path(__file__).resolve().parents[2] / "payment-service"
 
 from shared.http import LazyApplication
 from shared.runtime import run_uvicorn_factory_app, should_auto_create_schema

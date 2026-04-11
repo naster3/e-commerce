@@ -2,27 +2,18 @@ from __future__ import annotations
 
 import importlib.util
 import os
-import sys
 from pathlib import Path
 
 from shared.security import secrets as secrets_module
+from shared.runtime import load_module_from_file
 
 
 ROOT = Path(__file__).resolve().parents[2]
 
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
 
 def _load_settings_module(module_name: str):
     file_path = ROOT / "notification-service" / "config" / "settings.py"
-    spec = importlib.util.spec_from_file_location(module_name, str(file_path))
-    if spec is None or spec.loader is None:
-        raise RuntimeError(f"Cannot load module from {file_path}")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[module_name] = module
-    spec.loader.exec_module(module)
-    return module
+    return load_module_from_file(module_name, file_path, reuse_existing=False)
 
 
 def test_notification_settings_default_to_hs256_outside_production(monkeypatch):

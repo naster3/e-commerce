@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import importlib.util
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
 from shared.http import LazyApplication
-from shared.runtime import isolated_service_imports
+from shared.runtime import isolated_service_imports, load_module_from_file
 
 from .config import auth_env
 
@@ -30,30 +28,18 @@ class ServiceMount:
     mount_path: str
     app_factory: Callable[[], Any]
     health_path: str
-
-
-def load_module_from_file(module_name: str, file_path: Path, root_dir: Path) -> Any:
-    spec = importlib.util.spec_from_file_location(module_name, str(file_path))
-    if spec is None or spec.loader is None:
-        raise RuntimeError(f"Cannot load module spec for {file_path}")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[module_name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
 def load_service_app(
     *,
     module_name: str,
     file_path: Path,
-    root_dir: Path,
+    extra_sys_paths: tuple[Path, ...],
     app_builder: Callable[[Any], Any],
 ) -> Any:
     with isolated_service_imports(
         service_roots=ISOLATED_IMPORT_ROOTS,
-        extra_sys_paths=(root_dir,),
+        extra_sys_paths=extra_sys_paths,
     ):
-        module = load_module_from_file(module_name, file_path, root_dir)
+        module = load_module_from_file(module_name, file_path)
         return app_builder(module)
 
 
@@ -61,7 +47,7 @@ def load_auth_app() -> Any:
     return load_service_app(
         module_name="monolith_fastapi_auth_app_module",
         file_path=ROOT / "login_jwt" / "app.py",
-        root_dir=ROOT / "login_jwt",
+        extra_sys_paths=(ROOT,),
         app_builder=lambda module: module.create_app(auth_env(), router_prefix=""),
     )
 
@@ -70,7 +56,7 @@ def load_order_app() -> Any:
     return load_service_app(
         module_name="monolith_fastapi_order_app_module",
         file_path=ROOT / "order-service" / "fastapi" / "app.py",
-        root_dir=ROOT / "order-service",
+        extra_sys_paths=(ROOT / "order-service",),
         app_builder=lambda module: module.create_app(),
     )
 
@@ -79,7 +65,7 @@ def load_notification_app() -> Any:
     return load_service_app(
         module_name="monolith_fastapi_notification_app_module",
         file_path=ROOT / "notification-service" / "http_api" / "app.py",
-        root_dir=ROOT / "notification-service",
+        extra_sys_paths=(ROOT / "notification-service",),
         app_builder=lambda module: module.create_app(),
     )
 
@@ -88,7 +74,7 @@ def load_shopping_cart_app() -> Any:
     return load_service_app(
         module_name="monolith_fastapi_shopping_cart_app_module",
         file_path=ROOT / "carrito" / "fastapi" / "app.py",
-        root_dir=ROOT / "carrito",
+        extra_sys_paths=(ROOT / "carrito",),
         app_builder=lambda module: module.create_app(),
     )
 
@@ -97,7 +83,7 @@ def load_payment_app() -> Any:
     return load_service_app(
         module_name="monolith_fastapi_payment_app_module",
         file_path=ROOT / "payment-service" / "entrypoint.py",
-        root_dir=ROOT / "payment-service",
+        extra_sys_paths=(ROOT, ROOT / "payment-service"),
         app_builder=lambda module: module.create_app(),
     )
 

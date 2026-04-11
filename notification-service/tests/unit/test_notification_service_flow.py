@@ -8,6 +8,7 @@ from uuid import UUID
 
 import jwt
 from fastapi.testclient import TestClient
+from shared.runtime import isolated_service_imports
 
 if "redis" not in sys.modules:
     class _FakeRedisConnection:
@@ -71,17 +72,6 @@ if "pika" not in sys.modules:
 SERVICE_ROOT = Path(__file__).resolve().parents[2]
 ROOT_DIR = SERVICE_ROOT.parent
 
-
-def _prioritize_path(path: Path) -> None:
-    path_str = str(path)
-    if path_str in sys.path:
-        sys.path.remove(path_str)
-    sys.path.insert(0, path_str)
-
-
-_prioritize_path(ROOT_DIR)
-_prioritize_path(SERVICE_ROOT)
-
 for name in list(sys.modules.keys()):
     if not any(
         name == alias or name.startswith(f"{alias}.")
@@ -93,16 +83,20 @@ for name in list(sys.modules.keys()):
     if module_file and str(SERVICE_ROOT) not in module_file:
         sys.modules.pop(name, None)
 
-from infrastructure.auth.jwt import jwt_auth  # noqa: E402
-from application.services import notification_service as notification_service_module  # noqa: E402
-from application.services.notification_service import NotificationService  # noqa: E402
-from application.services.preference_service import PreferenceService  # noqa: E402
-from application.services.template_service import TemplateService  # noqa: E402
-from domain.entities.notification import Notification, NotificationStatus  # noqa: E402
-from domain.repositories.notification_repo import NotificationRepository  # noqa: E402
-from domain.entities.user_preference import UserPreference  # noqa: E402
-from domain.value_objects.channel import Channel  # noqa: E402
-from domain.value_objects.locale import Locale  # noqa: E402
+with isolated_service_imports(
+    service_roots=(SERVICE_ROOT,),
+    extra_sys_paths=(ROOT_DIR, SERVICE_ROOT),
+):
+    from infrastructure.auth.jwt import jwt_auth  # noqa: E402
+    from application.services import notification_service as notification_service_module  # noqa: E402
+    from application.services.notification_service import NotificationService  # noqa: E402
+    from application.services.preference_service import PreferenceService  # noqa: E402
+    from application.services.template_service import TemplateService  # noqa: E402
+    from domain.entities.notification import Notification, NotificationStatus  # noqa: E402
+    from domain.repositories.notification_repo import NotificationRepository  # noqa: E402
+    from domain.entities.user_preference import UserPreference  # noqa: E402
+    from domain.value_objects.channel import Channel  # noqa: E402
+    from domain.value_objects.locale import Locale  # noqa: E402
 
 
 def _load_fastapi_module():
@@ -466,6 +460,55 @@ def test_webhook_rejects_invalid_api_key(monkeypatch):
     )
 
     assert response.status_code == 401
+
+
+def test_health_hides_database_and_redis_exception_details(monkeypatch):
+    app_module = _load_fastapi_module()
+
+    class _BrokenDb:
+        def get_session(self):
+            raise RuntimeError("db://sensitive-host user=admin password=secret")
+
+    class _BrokenRedis:
+        def ping(self):
+            raise RuntimeError("redis://secret@internal-host:6379/0")
+
+    warning_calls: list[str] = []
+
+    _override_runtime_attr(app_module, "db", _BrokenDb())
+    _override_runtime_attr(app_module, "redis_client", _BrokenRedis())
+    _override_runtime_attr(
+        app_module,
+        "get_logger",
+        lambda: types.SimpleNamespace(warning=lambda message, exc_info=None: warning_calls.append(message)),
+    )
+
+    client = TestClient(app_module.create_app())
+    response = client.get("/api/v1/health")
+
+    assert response.status_code == 503
+    data = response.json()
+    assert data["status"] == "unhealthy"
+    assert data["checks"]["database"] is False
+    assert data["checks"]["redis"] is False
+    assert "database_error" not in data["checks"]
+    assert "redis_error" not in data["checks"]
+    assert warning_calls == [
+        "Database health check failed",
+        "Redis health check failed",
+    ]
+
+
+def test_metrics_endpoint_returns_prometheus_payload():
+    _app_module, client = _build_fastapi_client()
+
+    response = client.get("/api/v1/metrics")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/plain")
+    body = response.text
+    assert "notifications_total" in body
+    assert "notification_service_info" in body
 
 
 def test_list_notifications_returns_400_for_invalid_status(monkeypatch):

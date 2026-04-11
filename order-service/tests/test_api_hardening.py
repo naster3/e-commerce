@@ -9,19 +9,10 @@ from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
+from shared.runtime import isolated_service_imports
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 SERVICE_ROOT = ROOT_DIR / "order-service"
-
-def _prioritize_path(path: Path) -> None:
-    path_str = str(path)
-    if path_str in sys.path:
-        sys.path.remove(path_str)
-    sys.path.insert(0, path_str)
-
-
-_prioritize_path(ROOT_DIR)
-_prioritize_path(SERVICE_ROOT)
 
 for name in list(sys.modules.keys()):
     if not any(name == alias or name.startswith(f"{alias}.") for alias in ("infrastructure", "api", "config", "application", "domain")):
@@ -31,7 +22,12 @@ for name in list(sys.modules.keys()):
     if module_file and str(SERVICE_ROOT) not in module_file:
         sys.modules.pop(name, None)
 
-from infrastructure import auth as auth_module
+with isolated_service_imports(
+    service_roots=(SERVICE_ROOT,),
+    extra_sys_paths=(ROOT_DIR, SERVICE_ROOT),
+):
+    import domain.exceptions as domain_exceptions_module
+    from infrastructure import auth as auth_module
 
 
 def _load_order_wrapper_module():
@@ -323,7 +319,6 @@ def test_pay_returns_500_on_unexpected_internal_error(client, monkeypatch, app_m
 
 
 def test_cancel_returns_409_on_domain_conflict(client, monkeypatch, app_module):
-    domain_exceptions_module = sys.modules["domain.exceptions"]
     invalid_transition = domain_exceptions_module.InvalidOrderStateTransition
     _override_runtime_attr(app_module, "create_uow", lambda db: FakeUoW(db))
     _override_runtime_attr(

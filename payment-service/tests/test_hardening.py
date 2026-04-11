@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
@@ -12,21 +11,25 @@ import requests
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
+from shared.runtime import isolated_service_imports
 
-SERVICE_ROOT = Path(__file__).resolve().parents[1]
-if str(SERVICE_ROOT) not in sys.path:
-    sys.path.insert(0, str(SERVICE_ROOT))
+ROOT = Path(__file__).resolve().parents[2]
+SERVICE_ROOT = ROOT / "payment-service"
 
-from app.config import settings
-from app.fastapi import dependencies as payment_dependencies
-from app.fastapi.app import create_app
-from app.fastapi.routers import health as health_routes
-from app.fastapi.routers import payments as payments_routes
-from app.fastapi.routers import webhooks as webhooks_routes
-from app.application.services.external_services import ExternalServices
-from app.application.services import payment_service as payment_service_module
-from app.application.services.payment_service import PaymentService
-from app.utils import auth as auth_module
+with isolated_service_imports(
+    service_roots=(SERVICE_ROOT,),
+    extra_sys_paths=(ROOT, SERVICE_ROOT),
+):
+    from app.config import settings
+    from app.fastapi import dependencies as payment_dependencies
+    from app.fastapi.app import create_app
+    from app.fastapi.routers import health as health_routes
+    from app.fastapi.routers import payments as payments_routes
+    from app.fastapi.routers import webhooks as webhooks_routes
+    from app.application.services.external_services import ExternalServices
+    from app.application.services import payment_service as payment_service_module
+    from app.application.services.payment_service import PaymentService
+    from app.utils import auth as auth_module
 
 
 class DummyDB:

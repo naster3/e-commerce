@@ -1,4 +1,12 @@
-"""Token lifecycle routes."""
+"""Rutas del ciclo de vida de tokens.
+
+Este router agrupa las operaciones que trabajan sobre tokens ya emitidos:
+- rotar un refresh token por una pareja nueva,
+- y cerrar sesion revocando el access token actual y, si aplica, el refresh.
+
+La logica de seguridad sigue viviendo en ``AuthService`` y en las dependencias
+de autenticacion; aqui solo se adapta al contrato HTTP.
+"""
 
 from __future__ import annotations
 
@@ -18,6 +26,13 @@ async def refresh(
     refresh_payload: dict = Depends(get_refresh_payload),
     service: AuthService = Depends(get_auth_service),
 ):
+    """Rotar un refresh token valido por una nueva pareja de tokens.
+
+    La dependencia ``get_refresh_payload`` ya valida firma, expiracion y tipo
+    de token antes de llegar aqui. El servicio termina de verificar la
+    persistencia del refresh y aplica la regla de un solo uso.
+    """
+
     status_code, payload = service.refresh(refresh_payload)
     return JSONResponse(status_code=status_code, content=payload)
 
@@ -29,10 +44,19 @@ async def logout(
     _current_user: User = Depends(get_current_user),
     service: AuthService = Depends(get_auth_service),
 ):
-    """Revoke the access token in use and optionally the current refresh token."""
+    """Cerrar sesion revocando el access token actual.
 
+    Si el cliente envia tambien el refresh token actual, el servicio lo marca
+    como revocado para impedir que vuelva a rotarse. La dependencia de usuario
+    protege la ruta y garantiza que ya existe un access token valido en uso.
+    """
+
+    # ``request.state.jwt_payload`` viene de la dependencia auth compartida y
+    # contiene el token exacto que se uso para autenticar esta request.
     status_code, response_payload = service.logout(
         request.state.jwt_payload,
+        # El payload del body es opcional para permitir logout solo de access
+        # token o logout completo con refresh token actual.
         payload or {},
     )
     return JSONResponse(status_code=status_code, content=response_payload)

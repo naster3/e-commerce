@@ -1,22 +1,18 @@
 from __future__ import annotations
 
-import importlib.util
 import runpy
 import sys
 from pathlib import Path
+
+from shared.runtime import load_module_from_file
 
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
 def _load_module(module_name: str, file_path: Path):
-    spec = importlib.util.spec_from_file_location(module_name, str(file_path))
-    if spec is None or spec.loader is None:
-        raise RuntimeError(f"Cannot load module from {file_path}")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[module_name] = module
-    spec.loader.exec_module(module)
-    return module
+    sys.modules.pop(module_name, None)
+    return load_module_from_file(module_name, file_path, reuse_existing=False)
 
 
 def test_order_app_module_uses_factory_import_string_for_uvicorn(monkeypatch):

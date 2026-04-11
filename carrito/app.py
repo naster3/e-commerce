@@ -3,17 +3,23 @@
 from __future__ import annotations
 
 import os
-import sys
 from pathlib import Path
 
+from shared.http import LazyApplication
+from shared.runtime import (
+    env_runtime_settings,
+    load_module_from_file,
+    run_uvicorn_factory_app,
+    should_auto_create_schema,
+)
+
 ROOT_DIR = Path(__file__).resolve().parents[1]
+SERVICE_ROOT = Path(__file__).resolve().parent
 
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
 
-from carrito.fastapi.app import app as fastapi_app
-from carrito.fastapi.app import create_app as build_fastapi_app
-from shared.runtime import env_runtime_settings, run_uvicorn_factory_app, should_auto_create_schema
+def _load_fastapi_module():
+    module_name = "cart_fastapi_app_module"
+    return load_module_from_file(module_name, SERVICE_ROOT / "fastapi" / "app.py")
 
 
 def _app_env(default: str = "production") -> str:
@@ -29,7 +35,7 @@ def _schema_guard_reference() -> bool:
 
 def create_app():
     _schema_guard_reference()
-    return build_fastapi_app()
+    return _load_fastapi_module().create_app()
 
 
 def get_runtime_settings() -> tuple[str, int, bool]:
@@ -53,7 +59,7 @@ def run() -> None:
     )
 
 
-app = fastapi_app
+app = LazyApplication(create_app)
 
 
 if __name__ == "__main__":

@@ -1,4 +1,13 @@
-"""Registration and login routes."""
+"""Rutas publicas de registro e inicio de sesion.
+
+Este router expone la entrada inicial al servicio de autenticacion:
+- crear una cuenta nueva,
+- validar credenciales,
+- y devolver la primera pareja de access/refresh tokens.
+
+La validacion estructural del payload la hace Pydantic antes de entrar al
+handler. La logica de negocio real vive en ``AuthService``.
+"""
 
 from __future__ import annotations
 
@@ -20,7 +29,12 @@ async def register(
     payload: RegisterRequest,
     service: AuthService = Depends(get_auth_service),
 ):
-    """Create an account from a validated request model."""
+    """Registrar un usuario nuevo a partir de un payload ya validado.
+
+    El endpoint solo traduce el resultado del servicio a una respuesta HTTP.
+    Si el servicio detecta errores de negocio o validacion adicional, se
+    devuelven como ``400`` con el detalle de campos.
+    """
 
     try:
         status_code, response_payload = service.register(payload)
@@ -31,6 +45,8 @@ async def register(
             content={"message": "Validation error", "errors": exc.errors},
         )
     except Exception as exc:
+        # Si falla algo inesperado despues de abrir la sesion, dejamos la
+        # transaccion limpia para no contaminar la siguiente request.
         service.db.rollback()
         logger.exception("Unexpected error during register", exc_info=exc)
         return JSONResponse(
@@ -44,7 +60,12 @@ async def login(
     payload: LoginRequest,
     service: AuthService = Depends(get_auth_service),
 ):
-    """Authenticate credentials and issue the initial token pair."""
+    """Autenticar credenciales y emitir la primera pareja de tokens.
+
+    El servicio decide si la cuenta puede iniciar sesion, aplica reglas de
+    lockout si corresponde y arma la respuesta con access/refresh tokens.
+    Este handler solo adapta ese resultado al contrato HTTP.
+    """
 
     try:
         status_code, response_payload = service.login(payload)
@@ -55,6 +76,8 @@ async def login(
             content={"message": "Validation error", "errors": exc.errors},
         )
     except Exception as exc:
+        # Un error inesperado durante login tambien debe hacer rollback para no
+        # dejar la sesion SQLAlchemy en estado inconsistente.
         service.db.rollback()
         logger.exception("Unexpected error during login", exc_info=exc)
         return JSONResponse(
