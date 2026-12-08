@@ -1,6 +1,18 @@
-# E-commerce Monorepo
+# E-commerce con React y FastAPI
 
-Monorepo de e-commerce con frontend React + Vite, Sanity Studio y gateway FastAPI/ASGI que monta los servicios de auth, catalogo, carrito, ordenes, notificaciones y pagos.
+Tienda full stack: el usuario consulta el catálogo, añade productos al carrito y confirma su pedido. El frontend usa React y el backend expone una API REST con Python y FastAPI.
+
+## Mi aporte
+
+Integré el frontend con la API REST para conectar el catálogo, el carrito y la creación de pedidos. El catálogo usa Sanity; FastAPI reúne las rutas de autenticación, catálogo, carrito y órdenes en un solo punto de entrada.
+
+## Flujo de compra
+
+1. **Catálogo:** el usuario consulta productos.
+2. **Carrito:** el usuario agrega productos y ajusta las cantidades.
+3. **Pedido:** el backend procesa la compra y contempla casos como stock insuficiente.
+
+El repositorio incluye [pruebas de extremo a extremo](tests/e2e/test_monolith_modular_runtime.py) para el flujo de compra y el caso de stock insuficiente. Para probarlo localmente, consulta [Desarrollo rápido](#desarrollo-rapido) o [Docker local](#docker-local).
 
 ## Stack
 
