@@ -2,6 +2,8 @@
 
 Tienda full stack: el usuario consulta el catálogo, añade productos al carrito y confirma su pedido. El frontend usa React y el backend expone una API REST con Python y FastAPI.
 
+**[Probar Naster Shoes Demo](https://naster-shoes-demo.vercel.app/):** prototipo interactivo de portafolio con catálogo de muestra, carrito y confirmación de pedido simulada. Está separado del backend real y no procesa pagos ni pide datos personales.
+
 ## Mi aporte
 
 Integré el frontend con la API REST para conectar el catálogo, el carrito y la creación de pedidos. El catálogo usa Sanity; FastAPI reúne las rutas de autenticación, catálogo, carrito y órdenes en un solo punto de entrada.
